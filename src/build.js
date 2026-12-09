@@ -164,7 +164,6 @@ function footer() {
           <li><a href="/sections/">Sections</a></li>
           <li><a href="/search/">Search</a></li>
           <li><a href="/developers/">Hymns on your website</a></li>
-          <li><a href="/copyright/">Copyright</a></li>
         </ul>
       </div>
       <div class="footer-links">
@@ -180,7 +179,6 @@ function footer() {
         <div class="social-links-row">${soc}</div>
       </div>
     </div>
-    <p class="footer-takedown">Do you hold the copyright to a hymn or translation here and want it removed? <a href="/copyright/">Tell us</a> and we will take it down.</p>
     <div class="footer-bottom">
       <p>${esc(site.copyright)}</p>
       <p>Founded ${esc(site.founded)} · Osogbo, Osun State, Nigeria</p>
@@ -386,7 +384,7 @@ function hymnPage(h, i) {
   ${sc}${note}
   <div class="stanzas" data-stanzas>${HOG.stanzasHtml(h)}</div>
   ${h.author ? `<p class="author">Words: ${esc(h.author)}</p>` : ''}
-  <p class="hymn-foot"><a href="/api/hymns/${h.number}.json">JSON</a> · <a href="/developers/">Use this hymn on your site</a> · <a href="/copyright/">Copyright</a></p>
+  <p class="hymn-foot"><a href="/api/hymns/${h.number}.json">JSON</a> · <a href="/developers/">Use this hymn on your site</a></p>
 </div>
 <nav class="hymn-nav" aria-label="Previous and next hymn">
   ${prev ? `<a href="${HOG.hymnUrl(prev.number)}" class="hn-prev" rel="prev">${ICON.prev}<span><small>${prev.number}</small><span class="hn-t">${esc(prev.title.yo || prev.title.en)}</span></span></a>` : '<span></span>'}
@@ -455,28 +453,6 @@ fetch('${BASE}/api/hymns/245.json')
   });
 }
 
-function copyrightPage() {
-  const mail = site.copyrightEmail || site.email;
-  const subject = encodeURIComponent('Hymns of Grace: copyright request');
-  const body = encodeURIComponent('Hymn number(s):\nYour name:\nWhat you hold the rights to (words, translation, or both):\nHow we can reach you:\n');
-  return page({
-    path: '/copyright/', title: 'Copyright and takedown requests',
-    description: 'How to ask Grace Bible Mission to remove a hymn or translation from Hymns of Grace if you hold its copyright.',
-    body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'Copyright']])}<h1>Copyright</h1><p>Hymns of Grace is shared freely so that churches can sing together.</p></div></section>
-<div class="container prose">
-<p>Hymns of Grace is the hymn book of ${esc(site.church)}. Many of its hymns are old and in the public domain. Some words or translations may still belong to their authors, translators or publishers.</p>
-<h2>If you hold the copyright</h2>
-<p>If you own the rights to a hymn or a translation on this site and would like it removed, please tell us. We will take it down promptly, without argument, and reply to let you know.</p>
-<p>Please include:</p>
-<ul class="plain-list"><li>the hymn number or numbers (shown on each hymn page)</li><li>what you hold the rights to: the words, the translation, or both</li><li>your name and how we can reach you</li></ul>
-${mail ? `<p><a class="btn btn-primary" href="mailto:${esc(mail)}?subject=${subject}&amp;body=${body}">Email ${esc(mail)}</a></p>` : ''}
-<p>You can also reach the church through <a href="${esc(site.visitUs.url)}">gbmfamily.org</a>.</p>
-<h2>Using these hymns</h2>
-<p>Churches may show these hymns in services and link to them. Other websites can show them through our <a href="/developers/">free hymn feed</a>, as long as they link back to the hymn's page here, so a removal on this site also reaches them.</p>
-</div>`
-  });
-}
-
 function notFoundPage() {
   return page({
     path: '/404.html', title: 'Not found',
@@ -518,7 +494,6 @@ function main() {
   hymns.forEach((h, i) => write(`hymns/${h.number}/index.html`, hymnPage(h, i)));
   write('search/index.html', searchPage());
   write('developers/index.html', developersPage());
-  write('copyright/index.html', copyrightPage());
   write('404.html', notFoundPage());
 
   // API
@@ -542,7 +517,7 @@ function main() {
   const allowAnswer = ['Googlebot', 'Bingbot', 'Applebot', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'DuckAssistBot', 'MistralAI-User'];
   const blockTrain = ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Meta-ExternalAgent', 'Bytespider', 'cohere-ai', 'cohere-training-data-crawler', 'Amazonbot', 'Diffbot', 'omgili', 'Timpibot'];
   write('robots.txt', `# Hymns of Grace\n# Content-Signal: search=yes, ai-input=yes, ai-train=no\n\n${allowAnswer.map((b) => `User-agent: ${b}\nAllow: /\nDisallow: /admin/\n`).join('\n')}\n${blockTrain.map((b) => `User-agent: ${b}\nDisallow: /\n`).join('\n')}\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=no\nAllow: /\nDisallow: /admin/\n\nSitemap: ${BASE}/sitemap.xml\n`);
-  const urls = ['/', '/hymns/', '/sections/', '/search/', '/developers/', '/copyright/']
+  const urls = ['/', '/hymns/', '/sections/', '/search/', '/developers/']
     .concat(sections.map((s) => `/sections/${s.slug}/`))
     .concat(hymns.map((h) => HOG.hymnUrl(h.number)));
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${BASE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}\n</urlset>\n`);

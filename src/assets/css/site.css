@@ -408,9 +408,3 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); text-transform: uppercase; }
   .hero { padding-top: 44px; }
 }
 @media (max-width: 560px) { .sv-title { visibility: hidden; } .sv-ctl button { padding: 0 9px; min-width: 36px; } .sv-ctl [data-sv-refrain] span { display: none; } }
-
-.footer-takedown { padding: 16px 0; font-size: .82rem; color: rgba(255,255,255,.6); border-bottom: 1px solid rgba(255,255,255,.1); text-align: center; }
-.footer-takedown a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.prose ul.plain-list { margin: 8px 0 12px 22px; list-style: disc; }
-.prose ul.plain-list li { margin: 4px 0; }
-.prose .btn { margin-top: 6px; }
