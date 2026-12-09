@@ -1,0 +1,46 @@
+{
+  "name": "Hymns of Grace",
+  "shortName": "Hymns of Grace",
+  "church": "Grace Bible Mission",
+  "siteUrl": "https://hymns.gbmfamily.org",
+  "churchUrl": "https://gbmfamily.org",
+  "description": "The Grace Bible Mission hymn book, Hymns of Grace: 683 hymns in Yorùbá and English, side by side. Search by number, title or words, and sing along in service.",
+  "churchNav": [
+    {
+      "label": "Home",
+      "url": "https://gbmfamily.org/"
+    },
+    {
+      "label": "About",
+      "url": "https://gbmfamily.org/about/"
+    },
+    {
+      "label": "Assemblies",
+      "url": "https://gbmfamily.org/assemblies/"
+    },
+    {
+      "label": "Fellowships",
+      "url": "https://gbmfamily.org/fellowships/"
+    },
+    {
+      "label": "Programmes",
+      "url": "https://gbmfamily.org/programmes/"
+    }
+  ],
+  "visitUs": {
+    "label": "Visit Us",
+    "url": "https://gbmfamily.org/about/#contact"
+  },
+  "motto": "Preach · Teach · Disciple",
+  "verse": "Colossians 1:28 · II Timothy 2:2",
+  "address": "No. 1, Grace Bible Mission Street, Oke-Oniti, Osogbo, Osun State, Nigeria",
+  "email": "info@gbmfamily.org",
+  "founded": "1987",
+  "social": {
+    "facebook": "https://facebook.com/GBMFamily",
+    "instagram": "https://instagram.com/gbmfamily",
+    "youtube": "https://youtube.com/@GBMMedia"
+  },
+  "copyright": "Hymns of Grace © Grace Bible Mission. All rights reserved.",
+  "copyrightEmail": "info@gbmfamily.org"
+}
