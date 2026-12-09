@@ -11,6 +11,7 @@ This document is the reference for the GBMSF site, gbmfamily.org and any other G
 | `https://hymns.gbmfamily.org/api/index.json` | Every hymn: number, titles, first lines, section, meter, refrain flag, links | about 310 KB (about 40 KB gzipped) |
 | `https://hymns.gbmfamily.org/api/sections.json` | The 24 sections and their number ranges | 5 KB |
 | `https://hymns.gbmfamily.org/api/hymns/<n>.json` | One hymn, `n` = 1 to 683, with every stanza in both languages | 2 to 4 KB |
+| `https://hymns.gbmfamily.org/api/hymn-of-the-day.json` | The hymn of the day schedule set in the console, and the rule for days not set | small (grows by about 50 bytes per day set) |
 | `https://hymns.gbmfamily.org/api/search.json` | Plain lower-case words of every hymn, for full-text search | about 800 KB (about 290 KB gzipped) |
 
 Human pages, for links:
@@ -22,6 +23,7 @@ Human pages, for links:
 | Search results | `https://hymns.gbmfamily.org/search/?q=<words>` |
 | A section | `https://hymns.gbmfamily.org/sections/<slug>/` (slug is in `sections.json`) |
 | All hymns | `https://hymns.gbmfamily.org/hymns/` |
+| Today's hymn of the day (jumps to the hymn page) | `https://hymns.gbmfamily.org/today/` |
 
 These paths are stable. Fields may be **added** later; existing fields will not be renamed or removed.
 
@@ -116,6 +118,53 @@ Text is UTF-8, Unicode NFC, with proper Yorùbá letters (ẹ, ọ, ṣ) and the
 ```
 
 Each entry is `[number, words]`. The words are every line of both languages, lower case, without accents, under-dots or punctuation. Fold the visitor's query the same way (see `fold` below) and check `words.indexOf(query) >= 0`. Only load this file when someone searches words; titles alone are in `index.json`.
+
+## `hymn-of-the-day.json`
+
+The hymns site is the only place the hymn of the day is decided. gbmfamily.org (and anyone else) must read this file and use the rule below, so every site shows the same hymn on the same day.
+
+```json
+{
+  "timezone": "Africa/Lagos",
+  "updated": "2026-12-09",
+  "fallback": { "epoch": "2000-01-01", "step": 269, "count": 683 },
+  "days": {
+    "2026-12-25": { "hymns": [93, 94], "note": "Christmas Day" },
+    "2026-12-26": { "hymns": [95] }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `timezone` | Dates are calendar dates in this time zone (Nigeria). |
+| `days` | Days set in the console, keyed `YYYY-MM-DD`. `hymns[0]` is the hymn of the day; any further numbers are extra hymns for that day. `note` is optional (a short label such as "Christmas Day"). Past days stay in the file. |
+| `fallback` | The rule for days that are not in `days`. Always read `epoch`, `step` and `count` from the file; never copy them into your code. |
+
+**How to work out today's hymn**
+
+1. `today` = the current date in `timezone`, as `YYYY-MM-DD`. In JavaScript: `new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })`.
+2. If `days[today]` exists, the hymn of the day is `days[today].hymns[0]`.
+3. Otherwise: `d` = whole days from `fallback.epoch` to `today` (calendar dates, no time of day), and the hymn is `(d × step) mod count + 1`. With 683 hymns this visits every hymn exactly once every 683 days.
+4. Load `/api/hymns/<number>.json` for the titles and `url`.
+
+```js
+function hymnOfTheDay(s, now) {
+  var today = (now || new Date()).toLocaleDateString('en-CA', { timeZone: s.timezone });
+  var day = s.days[today];
+  if (day && day.hymns.length) return { date: today, number: day.hymns[0], extra: day.hymns.slice(1), note: day.note || null };
+  var ms = function (t) { var p = t.split('-'); return Date.UTC(+p[0], p[1] - 1, +p[2]); };
+  var d = Math.round((ms(today) - ms(s.fallback.epoch)) / 864e5), c = s.fallback.count;
+  return { date: today, number: ((d * s.fallback.step) % c + c) % c + 1, extra: [], note: null };
+}
+fetch('https://hymns.gbmfamily.org/api/hymn-of-the-day.json')
+  .then(function (r) { return r.json(); })
+  .then(function (s) { var t = hymnOfTheDay(s); return fetch('https://hymns.gbmfamily.org/api/hymns/' + t.number + '.json'); })
+  .then(function (r) { return r.json(); })
+  .then(function (h) { /* show h.number, h.title.yo, h.title.en, link to h.url */ });
+```
+
+The same function is `HOG.hotdResolve(schedule, HOG.hotdDate())` in `/assets/js/render.js`. If the file cannot be loaded, hide the hymn of the day rather than picking one yourself, so the sites never disagree.
 
 ## CORS
 

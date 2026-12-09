@@ -136,16 +136,27 @@
   });
 
   /* ── Home: hymn for today, recently opened ────────── */
+  var schedule = function () {
+    return getJson('/api/hymn-of-the-day.json').then(function (j) { return HOG.hotdResolve(j, HOG.hotdDate(new Date(), j.timezone)); });
+  };
   var today = $('[data-today]');
-  if (today) index().then(function (list) {
-    var d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
-    var h = list[(seed * 7919) % list.length];
+  if (today) Promise.all([schedule(), index()]).then(function (r) {
+    var t = r[0], byN = {}; r[1].forEach(function (x) { byN[x.number] = x; });
+    var h = byN[t.number]; if (!h) return;
     $('[data-today-link]').href = '/hymns/' + h.number + '/';
     $('[data-today-num]').textContent = h.number;
     $('[data-today-yo]').textContent = h.title.yo || h.title.en;
     $('[data-today-en]').textContent = h.title.yo ? h.title.en : '';
+    if (t.note) { $('[data-today-note]').textContent = t.note; $('[data-today-note]').hidden = false; }
+    var ex = t.extra.filter(function (n) { return byN[n]; });
+    if (ex.length) {
+      $('[data-today-extra] ul').innerHTML = ex.map(function (n) { return '<li><a href="/hymns/' + n + '/"><span class="hnum">' + n + '</span><span lang="yo">' + esc(byN[n].title.yo || byN[n].title.en) + '</span></a></li>'; }).join('');
+      $('[data-today-extra]').hidden = false;
+    }
     today.hidden = false;
   }).catch(function () {});
+  var go = $('[data-today-go]');
+  if (go) schedule().then(function (t) { location.replace('/hymns/' + t.number + '/'); }).catch(function () { go.textContent = 'Could not load today\'s hymn. Check your connection.'; });
   var recentBox = $('[data-recent]');
   var recent = []; try { recent = JSON.parse(store.get('recent', '[]')); } catch (e) { recent = []; }
   if (recentBox && recent.length) {

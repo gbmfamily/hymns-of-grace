@@ -23,7 +23,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const FORMAT = 'gbm-hymns-update';
-const CONTENT = ['data/hymns.json', 'data/review.json'];
+const CONTENT = ['data/hymns.json', 'data/review.json', 'data/hymn-of-the-day.json'];
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };

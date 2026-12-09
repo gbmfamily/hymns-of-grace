@@ -7,7 +7,7 @@
   var CFG = window.HOG_CONFIG, HOG = window.HOG, esc = HOG.esc;
   var P = CFG.prefix || 'hogadmin.';
   var API = CFG.api || 'https://api.github.com';
-  var FILES = { hymns: 'data/hymns.json', review: 'data/review.json', sections: 'data/sections.json' };
+  var FILES = { hymns: 'data/hymns.json', review: 'data/review.json', sections: 'data/sections.json', sched: 'data/hymn-of-the-day.json' };
 
   /* ── Storage ─────────────────────────────────────────── */
   var ls = {
@@ -28,11 +28,12 @@
     hymns: [],             // published hymns (array, by number)
     review: {},            // n -> [issues] as published
     sections: [],
-    draft: { hymns: {}, checked: {}, base: null },  // unpublished edits
+    draft: { hymns: {}, checked: {}, sched: {}, base: null },  // unpublished edits
+    sched: {},             // date -> {hymns, note} as published
     tree: {}, version: null, page: null,
     view: 'list', filter: 'review', q: '', current: null, tab: 'edit'
   };
-  function loadDraft() { try { var d = JSON.parse(ls.get('draft') || 'null'); if (d && d.hymns) S.draft = d; } catch (e) { /* ignore */ } }
+  function loadDraft() { try { var d = JSON.parse(ls.get('draft') || 'null'); if (d && d.hymns) { S.draft = d; S.draft.sched = d.sched || {}; } } catch (e) { /* ignore */ } }
   var saveTimer;
   function saveDraft() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { ls.set('draft', JSON.stringify(S.draft)); }, 250); }
 
@@ -43,7 +44,8 @@
   function changes() {
     var edited = Object.keys(S.draft.hymns).map(Number).filter(isEdited).sort(function (a, b) { return a - b; });
     var checked = Object.keys(S.draft.checked).map(Number).filter(function (n) { return S.draft.checked[n] && S.review[n]; }).sort(function (a, b) { return a - b; });
-    return { edited: edited, checked: checked, count: edited.length + checked.length };
+    var sched = schedChanged();
+    return { edited: edited, checked: checked, sched: sched, count: edited.length + checked.length + sched.length };
   }
 
   /* ── GitHub ──────────────────────────────────────────── */
@@ -94,9 +96,9 @@
         return gh('GET', '/git/trees/' + c.tree.sha + '?recursive=1');
       }).then(function (tree) {
         var map = {}; tree.tree.forEach(function (t) { if (t.type === 'blob') map[t.path] = t.sha; });
-        return Promise.all([readFile(map, FILES.hymns), readFile(map, FILES.review), readFile(map, FILES.sections), readFile(map, 'site-version.json')]).then(function (r) {
+        return Promise.all([readFile(map, FILES.hymns), readFile(map, FILES.review), readFile(map, FILES.sections), readFile(map, 'site-version.json'), readFile(map, FILES.sched)]).then(function (r) {
           var ver = { version: '0.0.0', installed: [] }; try { if (r[3]) ver = JSON.parse(r[3]); } catch (e) { /* keep default */ }
-          return { head: head, tree: map, version: ver, hymns: r[0] ? JSON.parse(r[0]).hymns : null, review: r[1] ? JSON.parse(r[1]).hymns || {} : {}, sections: r[2] ? JSON.parse(r[2]) : [] };
+          return { head: head, tree: map, version: ver, hymns: r[0] ? JSON.parse(r[0]).hymns : null, review: r[1] ? JSON.parse(r[1]).hymns || {} : {}, sections: r[2] ? JSON.parse(r[2]) : [], sched: r[4] ? JSON.parse(r[4]).days || {} : {} };
         });
       });
     });
@@ -105,7 +107,9 @@
     S.head = d.head; S.tree = d.tree; S.version = d.version;
     S.hymns = (d.hymns || []).slice().sort(function (a, b) { return a.number - b.number; });
     S.orig = {}; S.hymns.forEach(function (h) { S.orig[h.number] = canon(h); });
-    S.review = d.review; S.sections = d.sections;
+    S.review = d.review; S.sections = d.sections; S.sched = d.sched || {};
+    S.draft.sched = S.draft.sched || {};
+    Object.keys(S.draft.sched).forEach(function (k) { if (sameEntry(S.draft.sched[k], S.sched[k])) delete S.draft.sched[k]; });
     // Drop draft entries that now match what is published.
     Object.keys(S.draft.hymns).forEach(function (n) { if (canon(S.draft.hymns[n]) === S.orig[n]) delete S.draft.hymns[n]; });
     Object.keys(S.draft.checked).forEach(function (n) { if (!S.review[n]) delete S.draft.checked[n]; });
@@ -196,7 +200,7 @@
 
   /* ── Updates: install code changes from a .gbmh file ── */
   var FORMAT = 'gbm-hymns-update';
-  var CONTENT_FILES = [FILES.hymns, FILES.review];   // owned by the console user, never overwritten by default
+  var CONTENT_FILES = [FILES.hymns, FILES.review, FILES.sched];   // owned by the console user, never overwritten by default
   function bytesOf(f) {
     if (f.encoding === 'base64') { var bin = atob(f.content), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
     return new TextEncoder().encode(f.content);
@@ -285,6 +289,7 @@
       var files = {};
       files[FILES.hymns] = JSON.stringify({ hymns: S.hymns.map(function (h) { return byN[h.number]; }) }, null, 2) + '\n';
       files[FILES.review] = JSON.stringify({ _about: 'Hymns flagged for proofreading. The console removes a hymn from this list when it is marked as checked.', hymns: review }, null, 2) + '\n';
+      files[FILES.sched] = schedFileText(schedDays());
       var pkg = { format: 'gbm-hymns-backup', created: new Date().toISOString(), version: (S.version || {}).version || '0.0.0', files: files, media: [] };
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pkg)], { type: 'application/json' }));
       a.download = 'hymns-content-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
@@ -354,6 +359,7 @@
     app.innerHTML = '<header class="top">' +
       '<a class="top-brand" href="#" id="home">' + LOGO + '<span>Hymns of Grace <small>Console</small></span></a>' +
       '<div class="top-right">' +
+      '<button class="pill pill--ghost' + (S.page === 'schedule' && !S.current ? ' pill--cur' : '') + '" id="hotd">Hymn of the day</button>' +
       '<button class="pill' + (ch.count ? ' pill--on' : '') + '" id="pub" ' + (ch.count ? '' : 'disabled') + '>' + (ch.count ? 'Publish ' + ch.count + ' change' + (ch.count > 1 ? 's' : '') : 'All published') + '</button>' +
       '<details class="menu"><summary aria-label="Menu">⋯</summary><div class="menu-list">' +
       '<a href="' + esc(CFG.siteUrl) + '/" target="_blank" rel="noopener">Open the site</a>' +
@@ -361,7 +367,7 @@
       '<button id="upd">Updates' + (S.version && S.version.version !== '0.0.0' ? ' <small>(' + esc(S.version.version) + ')</small>' : '') + '</button><button id="reload">Reload from GitHub</button><button id="backup">Download hymns.json</button>' +
       (ch.count ? '<button id="discard" class="danger">Discard all unpublished changes</button>' : '') +
       '<button id="out">Disconnect this browser</button></div></details></div></header>' +
-      '<div class="shell' + (S.current ? ' has-current' : '') + '"><aside class="side" id="side"></aside><main class="main" id="main"></main></div>';
+      '<div class="shell' + (S.current || S.page ? ' has-current' : '') + '"><aside class="side" id="side"></aside><main class="main" id="main"></main></div>';
     $('#home').addEventListener('click', function (e) { e.preventDefault(); S.current = null; S.page = null; render(); });
     $('#pub').addEventListener('click', publishDialog);
     $('#reload').addEventListener('click', function () { busy(true, 'Reloading…'); loadRepo().then(function (d) { applyLoaded(d); busy(false); render(); toast('Up to date with GitHub.'); }).catch(function (e) { busy(false); toast(friendly(e), 'bad'); }); });
@@ -371,9 +377,10 @@
       a.download = 'hymns-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
     });
     $('#upd').addEventListener('click', viewUpdates);
+    $('#hotd').addEventListener('click', function () { S.page = 'schedule'; S.current = null; history.replaceState(null, '', location.pathname); render(); window.scrollTo(0, 0); });
     if ($('#discard')) $('#discard').addEventListener('click', function () {
       if (!confirm('Throw away every unpublished change on this computer?')) return;
-      S.draft = { hymns: {}, checked: {}, base: S.head }; saveDraft(); render();
+      S.draft = { hymns: {}, checked: {}, sched: {}, base: S.head }; saveDraft(); render();
     });
     $('#out').addEventListener('click', disconnect);
     renderSide(); renderMain();
@@ -412,6 +419,7 @@
   function renderMain() {
     var main = $('#main');
     if (S.page === 'updates' && !S.current) { main.innerHTML = updatesHtml(); return bindUpdates(main); }
+    if (S.page === 'schedule' && !S.current) return scheduleView(main);
     if (!S.current) return dashboard(main);
     editor(main, S.current);
   }
@@ -420,12 +428,13 @@
     var revList = Object.keys(S.review).map(Number).sort(function (a, b) { return a - b; });
     var left = revList.filter(needsReview), ch = changes();
     main.innerHTML = '<div class="dash"><h1>Welcome</h1><p class="muted">Connected to <b>' + esc(S.repo.owner + '/' + S.repo.repo) + '</b>. ' + S.hymns.length + ' hymns.</p>' +
-      '<div class="cards"><div class="card card--red"><span class="big">' + left.length + '</span><span>to proofread</span></div><div class="card card--blue"><span class="big">' + ch.count + '</span><span>unpublished</span></div><div class="card"><span class="big">' + S.hymns.length + '</span><span>hymns</span></div></div>' +
+      '<div class="cards"><div class="card card--red"><span class="big">' + left.length + '</span><span>to proofread</span></div><div class="card card--blue"><span class="big">' + ch.count + '</span><span>unpublished</span></div><a class="card card--link" href="#" id="dash-hotd"><span class="big">' + resolveDay(todayLagos()).number + '</span><span>hymn of the day ›</span></a></div>' +
       (left.length ? '<h2>Hymns to proofread</h2><p class="muted">The extraction flagged these. Open one, compare it with the printed book, fix it, then tick <b>Checked</b>.</p><ul class="revlist">' + left.map(function (n) {
         var h = hymn(n); return '<li><a href="#' + n + '" data-n="' + n + '"><span class="n">' + n + '</span><span><b>' + esc(h.title.yo || h.title.en) + '</b><small>' + esc(S.review[n][0]) + (S.review[n].length > 1 ? ' (+' + (S.review[n].length - 1) + ' more)' : '') + '</small></span></a></li>';
       }).join('') + '</ul>' : '<p class="alert alert--good">Every flagged hymn has been checked.</p>') +
       '<h2>How it works</h2><ol class="steps"><li>Pick a hymn on the left (or type its number).</li><li>Edit. Changes are kept in this browser as you type.</li><li>Press <b>Publish</b> at the top. The site updates about two minutes later.</li></ol></div>';
     $$('a[data-n]', main).forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); open(+a.dataset.n); }); });
+    $('#dash-hotd').addEventListener('click', function (e) { e.preventDefault(); $('#hotd').click(); });
   }
 
   /* ── Editor ──────────────────────────────────────────── */
@@ -553,16 +562,199 @@
     var side = $('#side'); if (side) { var tabs = $$('.tabs b', side); if (tabs[0]) tabs[0].textContent = Object.keys(S.review).filter(function (x) { return needsReview(+x); }).length; if (tabs[1]) tabs[1].textContent = ch.edited.length; }
   }
 
+  /* ── Hymn of the day schedule ───────────────────────── */
+  // Published schedule is S.sched ({date: {hymns, note}}). Unpublished changes are S.draft.sched:
+  // {date: entry} to set a day, {date: null} to clear it. Publishing applies them on top of the
+  // latest file on GitHub, so nothing set elsewhere is lost.
+  var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function addDays(date, k) { return new Date((HOG.dayNumber(date) + k) * 864e5).toISOString().slice(0, 10); }
+  function niceDay(date) { var d = new Date(HOG.dayNumber(date) * 864e5); return WD[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+  function todayLagos() { return HOG.hotdDate(new Date(), 'Africa/Lagos'); }
+  function schedEntry(date) {
+    if (S.draft.sched && date in S.draft.sched) return S.draft.sched[date];
+    return S.sched[date] || null;
+  }
+  function schedDays() {
+    var all = {}; Object.keys(S.sched).forEach(function (d) { all[d] = S.sched[d]; });
+    Object.keys(S.draft.sched || {}).forEach(function (d) { if (S.draft.sched[d]) all[d] = S.draft.sched[d]; else delete all[d]; });
+    return all;
+  }
+  function sameEntry(a, b) { return JSON.stringify(a || null) === JSON.stringify(b || null); }
+  function schedChanged() { return Object.keys(S.draft.sched || {}).filter(function (d) { return !sameEntry(S.draft.sched[d], S.sched[d]); }).sort(); }
+  function setDay(date, entry) {
+    S.draft.sched = S.draft.sched || {};
+    if (sameEntry(entry, S.sched[date])) delete S.draft.sched[date]; else S.draft.sched[date] = entry;
+    saveDraft();
+  }
+  function resolveDay(date) {
+    return HOG.hotdResolve({ fallback: { epoch: HOG.HOTD_DEFAULT.epoch, step: HOG.HOTD_DEFAULT.step, count: S.hymns.length }, days: schedDays() }, date);
+  }
+  // "245, 12" / "245 12" / "245;12" / "245+12" -> {list, bad}
+  function parseNums(s) {
+    var list = [], bad = [];
+    String(s || '').split(/[\s,;+\/&]+/).filter(Boolean).forEach(function (t) {
+      var n = /^\d+$/.test(t) ? +t : NaN;
+      if (n >= 1 && n <= S.hymns.length) { if (list.indexOf(n) < 0) list.push(n); } else bad.push(t);
+    });
+    return { list: list, bad: bad };
+  }
+  function hymnLabel(n) { var h = hymn(n); return h ? (h.title.yo || h.title.en || '') : ''; }
+  function entryHtml(e) {
+    return e.hymns.map(function (n, i) { return '<span class="sc-h' + (i ? ' sc-h--x' : '') + '"><b>' + n + '</b> ' + esc(hymnLabel(n)) + '</span>'; }).join('') + (e.note ? '<span class="sc-note">' + esc(e.note) + '</span>' : '');
+  }
+
+  // CSV: date,hymns,note. Hymn numbers separated by spaces (or ; / +). "clear" empties a day.
+  function csvCell(v) { v = String(v == null ? '' : v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function parseCsv(text) {
+    text = text.replace(/^﻿/, '');
+    var first = text.split(/\r?\n/)[0] || '', delim = (first.split(';').length > first.split(',').length) ? ';' : (first.indexOf('\t') >= 0 && first.indexOf(',') < 0 ? '\t' : ',');
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+      if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  function downloadTemplate() {
+    var from = todayLagos(), days = schedDays(), lines = ['date,hymns,note'], seen = {};
+    for (var k = 0; k < 92; k++) { var d = addDays(from, k), e = days[d]; seen[d] = 1; lines.push([d, e ? e.hymns.join(' ') : '', e && e.note ? e.note : ''].map(csvCell).join(',')); }
+    Object.keys(days).sort().forEach(function (d) { if (d > from && !seen[d]) lines.push([d, days[d].hymns.join(' '), days[d].note || ''].map(csvCell).join(',')); });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'hymn-of-the-day-' + from + '.csv'; a.click();
+  }
+  function checkCsv(text) {
+    var rows = parseCsv(text), errors = [], items = [], dates = {};
+    rows.forEach(function (r, i) {
+      var line = i + 1, date = (r[0] || '').trim(), nums = (r[1] || '').trim(), note = (r[2] || '').trim();
+      if (!date && !nums && !note) return;
+      if (i === 0 && /date/i.test(date)) return;                       // header
+      var d = HOG.parseDay(date);
+      if (!d) { errors.push('Line ' + line + ': “' + date + '” is not a date. Use 2026-12-25 or 25/12/2026.'); return; }
+      if (dates[d]) { errors.push('Line ' + line + ': ' + niceDay(d) + ' is already on line ' + dates[d] + '.'); return; }
+      dates[d] = line;
+      if (!nums && !note) return;                                         // empty template row
+      if (/^(clear|none|-)$/i.test(nums)) { items.push({ line: line, date: d, entry: null }); return; }
+      var p = parseNums(nums);
+      if (p.bad.length) { errors.push('Line ' + line + ' (' + niceDay(d) + '): ' + p.bad.map(function (b) { return '“' + b + '”'; }).join(', ') + ' is not a hymn number (1 to ' + S.hymns.length + ').'); return; }
+      if (!p.list.length) { errors.push('Line ' + line + ' (' + niceDay(d) + '): has a note but no hymn number.'); return; }
+      items.push({ line: line, date: d, entry: note ? { hymns: p.list, note: note.slice(0, 200) } : { hymns: p.list } });
+    });
+    items.forEach(function (it) {
+      var cur = schedEntry(it.date);
+      it.kind = !it.entry ? (cur ? 'clear' : 'same') : !cur ? 'new' : sameEntry(cur, it.entry) ? 'same' : 'replace';
+      it.cur = cur;
+    });
+    return { errors: errors, items: items };
+  }
+
+  var SC = { past: false, edit: null, csv: null };
+  function scheduleView(main) {
+    var today = todayLagos(), days = schedDays(), t = resolveDay(today), changed = schedChanged();
+    var later = Object.keys(days).filter(function (d) { return d >= addDays(today, 21); }).sort();
+    var past = Object.keys(days).filter(function (d) { return d < today; }).sort().reverse();
+    var edit = SC.edit || { date: addDays(today, 1) }, ee = schedEntry(edit.date);
+    var rows = '';
+    for (var k = 0; k < 21; k++) rows += dayRow(addDays(today, k), k === 0);
+    function dayRow(d, isToday) {
+      var e = days[d], r = resolveDay(d), ch = S.draft.sched && d in S.draft.sched && !sameEntry(S.draft.sched[d], S.sched[d]);
+      return '<li class="sc-row' + (e ? ' sc-row--set' : '') + (isToday ? ' sc-row--today' : '') + (ch ? ' sc-row--ch' : '') + '">' +
+        '<span class="sc-date">' + (isToday ? '<em>Today</em>' : '') + niceDay(d) + '</span>' +
+        '<span class="sc-what">' + (e ? entryHtml(e) : '<span class="sc-h sc-h--auto"><b>' + r.number + '</b> ' + esc(hymnLabel(r.number)) + '</span><span class="sc-auto">Automatic</span>') + (ch ? '<span class="sc-unpub">Not yet published</span>' : '') + '</span>' +
+        '<span class="sc-act"><button class="btn btn--ghost btn--sm" data-sc-edit="' + d + '">' + (e ? 'Change' : 'Set') + '</button>' + (e ? '<button class="btn btn--ghost btn--sm danger" data-sc-clear="' + d + '" aria-label="Clear ' + niceDay(d) + '">✕</button>' : '') + '</span></li>';
+    }
+    main.innerHTML = '<div class="dash sc"><h1>Hymn of the day</h1>' +
+      '<p class="muted">The hymns site and gbmfamily.org both show the hymn set here, by Nigerian time. Days you leave empty get an automatic hymn, the same on both sites.</p>' +
+      '<div class="sc-today"><span class="sc-k">Today · ' + niceDay(today) + '</span><span class="sc-big">' + t.number + '</span><span><b>' + esc(hymnLabel(t.number)) + '</b><small>' + (t.scheduled ? (t.note ? esc(t.note) + ' · ' : '') + 'set by you' + (t.extra.length ? ', also ' + t.extra.join(', ') : '') : 'automatic') + '</small></span></div>' +
+      '<section class="box" id="sc-form"><h3>' + (SC.edit ? 'Change a day' : 'Set a day') + '</h3><div class="sc-grid">' +
+      '<label class="f"><span>Date</span><input type="date" id="sc-d" value="' + esc(edit.date) + '"></label>' +
+      '<label class="f"><span>Hymn number(s) <small>first one is the hymn of the day</small></span><input id="sc-n" inputmode="numeric" placeholder="e.g. 245 or 245, 12" value="' + esc(ee ? ee.hymns.join(', ') : '') + '"></label>' +
+      '<label class="f"><span>Note <small>optional, e.g. Christmas Day</small></span><input id="sc-t" maxlength="200" value="' + esc(ee && ee.note || '') + '"></label></div>' +
+      '<p class="sc-preview" id="sc-pv"></p><div class="row"><button class="btn btn--red" id="sc-save">Save this day</button>' + (SC.edit ? '<button class="btn btn--ghost" id="sc-cancel">Cancel</button>' : '') + '</div></section>' +
+      '<section class="box"><div class="box-head"><h3>Many days at once</h3></div>' +
+      '<p class="muted">Download the next three months as a spreadsheet (CSV), fill in the hymn numbers in Excel or Google Sheets, save as CSV and upload it here. You will see every change before anything is saved. Put several hymns in one cell with spaces (245 12). Leave a row empty to skip it, or write <b>clear</b> to empty a day.</p>' +
+      '<div class="row"><button class="btn btn--navy" id="sc-dl">Download the spreadsheet</button><label class="btn btn--ghost sc-up">Upload a filled spreadsheet<input type="file" id="sc-file" accept=".csv,text/csv"></label></div><div id="sc-csv"></div></section>' +
+      '<h2>Next three weeks</h2><ul class="sc-list">' + rows + '</ul>' +
+      (later.length ? '<h2>Later</h2><ul class="sc-list">' + later.map(function (d) { return dayRow(d, false); }).join('') + '</ul>' : '') +
+      (past.length ? '<p class="row"><button class="btn btn--ghost btn--sm" id="sc-past">' + (SC.past ? 'Hide' : 'Show') + ' past days (' + past.length + ')</button></p>' + (SC.past ? '<ul class="sc-list sc-list--past">' + past.map(function (d) { return dayRow(d, false); }).join('') + '</ul>' : '') : '') +
+      (changed.length ? '<p class="alert alert--good">' + changed.length + ' day' + (changed.length > 1 ? 's' : '') + ' changed here. Press <b>Publish</b> at the top to put ' + (changed.length > 1 ? 'them' : 'it') + ' live on both sites.</p>' : '') +
+      '</div>';
+
+    function preview() {
+      var d = HOG.parseDay($('#sc-d').value), p = parseNums($('#sc-n').value), out = '';
+      if (!d) out = '<span class="bad">Pick a date.</span>';
+      else if (p.bad.length) out = '<span class="bad">' + p.bad.map(esc).join(', ') + ' is not a hymn number (1 to ' + S.hymns.length + ').</span>';
+      else if (!p.list.length) out = niceDay(d) + ': no hymn chosen' + (schedEntry(d) ? '. Saving will clear this day (it goes back to automatic).' : ' (automatic).');
+      else out = niceDay(d) + ': ' + p.list.map(function (n) { return '<b>' + n + '</b> ' + esc(hymnLabel(n)); }).join(' · ') + (schedEntry(d) && !SC.edit ? ' <span class="bad">(replaces what is set for this day)</span>' : '');
+      $('#sc-pv').innerHTML = out;
+      $('#sc-save').disabled = !d || p.bad.length > 0 || (!p.list.length && !schedEntry(d));
+    }
+    ['#sc-d', '#sc-n', '#sc-t'].forEach(function (s) { $(s).addEventListener('input', preview); });
+    $('#sc-d').addEventListener('change', function () {
+      var d = HOG.parseDay($('#sc-d').value), e = d && schedEntry(d);
+      if (e) { $('#sc-n').value = e.hymns.join(', '); $('#sc-t').value = e.note || ''; }
+      preview();
+    });
+    preview();
+    $('#sc-save').addEventListener('click', function () {
+      var d = HOG.parseDay($('#sc-d').value), p = parseNums($('#sc-n').value), note = $('#sc-t').value.trim();
+      if (!d || p.bad.length) return;
+      setDay(d, p.list.length ? (note ? { hymns: p.list, note: note.slice(0, 200) } : { hymns: p.list }) : null);
+      SC.edit = null; toast(p.list.length ? niceDay(d) + ' set. Publish when you are ready.' : niceDay(d) + ' cleared.');
+      render();
+    });
+    if ($('#sc-cancel')) $('#sc-cancel').addEventListener('click', function () { SC.edit = null; render(); });
+    $$('[data-sc-edit]', main).forEach(function (b) { b.addEventListener('click', function () { SC.edit = { date: b.dataset.scEdit }; render(); $('#sc-form').scrollIntoView({ behavior: 'smooth' }); $('#sc-n').focus(); }); });
+    $$('[data-sc-clear]', main).forEach(function (b) { b.addEventListener('click', function () { setDay(b.dataset.scClear, null); toast(niceDay(b.dataset.scClear) + ' cleared. It will show an automatic hymn.'); render(); }); });
+    if ($('#sc-past')) $('#sc-past').addEventListener('click', function () { SC.past = !SC.past; render(); });
+    $('#sc-dl').addEventListener('click', downloadTemplate);
+    $('#sc-file').addEventListener('change', function (ev) {
+      var file = ev.target.files[0]; ev.target.value = '';
+      if (!file) return;
+      file.text().then(function (text) { SC.csv = checkCsv(text); SC.csv.name = file.name; showCsv(); });
+    });
+    if (SC.csv) showCsv();
+    function showCsv() {
+      var c = SC.csv, box = $('#sc-csv'), act = c.items.filter(function (i) { return i.kind !== 'same'; });
+      var n = { new: 0, replace: 0, clear: 0, same: 0 }; c.items.forEach(function (i) { n[i.kind]++; });
+      var label = { new: 'New', replace: 'Replaces', clear: 'Clears', same: 'No change' };
+      box.innerHTML = '<div class="sc-csv"><p><b>' + esc(c.name) + '</b>: ' + n.new + ' new, ' + n.replace + ' replaced, ' + n.clear + ' cleared, ' + n.same + ' unchanged' + (c.errors.length ? ', <span class="bad">' + c.errors.length + ' problem' + (c.errors.length > 1 ? 's' : '') + '</span>' : '') + '.</p>' +
+        (c.errors.length ? '<div class="alert alert--bad"><b>These lines need fixing</b><ul>' + c.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>' : '') +
+        (act.length ? '<ul class="sc-list sc-list--csv">' + act.map(function (i) {
+          return '<li class="sc-row sc-k-' + i.kind + '"><span class="sc-date"><em>' + label[i.kind] + '</em>' + niceDay(i.date) + '</span><span class="sc-what">' + (i.entry ? entryHtml(i.entry) : '<span class="sc-auto">Back to automatic</span>') + (i.kind === 'replace' || i.kind === 'clear' ? '<span class="sc-was">Was: ' + i.cur.hymns.join(', ') + (i.cur.note ? ' (' + esc(i.cur.note) + ')' : '') + '</span>' : '') + '</span></li>';
+        }).join('') + '</ul>' : '<p class="muted">Nothing to change.</p>') +
+        '<div class="row">' + (act.length ? '<button class="btn btn--red" id="sc-apply">' + (c.errors.length ? 'Use the ' + act.length + ' good line' + (act.length > 1 ? 's' : '') + ', skip the problems' : 'Use these ' + act.length + ' change' + (act.length > 1 ? 's' : '')) + '</button>' : '') + '<button class="btn btn--ghost" id="sc-drop">Cancel</button></div></div>';
+      if ($('#sc-apply')) $('#sc-apply').addEventListener('click', function () {
+        act.forEach(function (i) { setDay(i.date, i.entry); });
+        SC.csv = null; toast(act.length + ' day' + (act.length > 1 ? 's' : '') + ' updated. Publish when you are ready.'); render();
+      });
+      $('#sc-drop').addEventListener('click', function () { SC.csv = null; box.innerHTML = ''; });
+    }
+  }
+  function schedFileText(days) {   // one line per day, so the history on GitHub reads well
+    var keys = Object.keys(days).sort();
+    return '{\n  "_about": ' + JSON.stringify('Hymn of the day, set in the console. Dates are in Nigerian time (Africa/Lagos). The first number is the hymn of the day; any others are extra hymns for that day. Days not listed get an automatic hymn.') +
+      ',\n  "days": {' + (keys.length ? '\n' + keys.map(function (d) { return '    ' + JSON.stringify(d) + ': ' + JSON.stringify(days[d]); }).join(',\n') + '\n  ' : '') + '}\n}\n';
+  }
+
   /* ── Publish ─────────────────────────────────────────── */
   function publishDialog() {
     var ch = changes();
     if (!ch.count) return;
     var msg = (ch.edited.length ? 'Edit hymn' + (ch.edited.length > 1 ? 's ' : ' ') + ch.edited.join(', ') : '') + (ch.edited.length && ch.checked.length ? '; ' : '') + (ch.checked.length ? 'proofread ' + ch.checked.join(', ') : '');
+    if (ch.sched.length) msg += (msg ? '; ' : '') + 'hymn of the day for ' + (ch.sched.length > 3 ? ch.sched.length + ' days' : ch.sched.map(niceDay).join(', '));
     msg = msg.charAt(0).toUpperCase() + msg.slice(1);
     var d = document.createElement('div'); d.className = 'modal';
     d.innerHTML = '<div class="modal-card"><h2>Publish</h2>' +
       (ch.edited.length ? '<p><b>Edited:</b> ' + ch.edited.map(function (n) { return n + ' <small>' + esc(hymn(n).title.yo || hymn(n).title.en || '') + '</small>'; }).join(', ') + '</p>' : '') +
       (ch.checked.length ? '<p><b>Marked as checked:</b> ' + ch.checked.join(', ') + '</p>' : '') +
+      (ch.sched.length ? '<p><b>Hymn of the day:</b> ' + ch.sched.length + ' day' + (ch.sched.length > 1 ? 's' : '') + ' <small>(' + ch.sched.slice(0, 6).map(niceDay).join(', ') + (ch.sched.length > 6 ? '…' : '') + ')</small></p>' : '') +
       '<label class="f"><span>Note for the history (optional)</span><input id="pm" value="' + esc(msg) + '"></label>' +
       '<p class="muted">The site rebuilds after publishing and is live in about two minutes.</p>' +
       '<div class="row"><button class="btn btn--red" id="pgo">Publish now</button><button class="btn btn--ghost" id="pno">Cancel</button></div></div>';
@@ -584,9 +776,14 @@
       ch.checked.forEach(function (n) { delete review[n]; });
       var files = [];
       if (ch.edited.length) files.push({ path: FILES.hymns, content: JSON.stringify({ hymns: hymns }, null, 2) + '\n' });
+      if (ch.sched.length) {
+        var days = JSON.parse(JSON.stringify(latest.sched || {}));
+        ch.sched.forEach(function (d) { if (S.draft.sched[d]) days[d] = S.draft.sched[d]; else delete days[d]; });
+        files.push({ path: FILES.sched, content: schedFileText(days) });
+      }
       if (ch.checked.length) files.push({ path: FILES.review, content: JSON.stringify({ _about: 'Hymns flagged for proofreading. The console removes a hymn from this list when it is marked as checked.', hymns: review }, null, 2) + '\n' });
       return commitFiles(files, message).then(function () {
-        S.draft = { hymns: {}, checked: {}, base: null }; ls.del('draft');
+        S.draft = { hymns: {}, checked: {}, sched: {}, base: null }; ls.del('draft');
         return loadRepo();
       });
     }).then(function (d) {

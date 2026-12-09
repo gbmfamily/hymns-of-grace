@@ -15,6 +15,7 @@ The Grace Bible Mission hymn book, Hymns of Grace: 683 hymns in Yorùbá and Eng
 - Installable as an app (phones and computers): manifest, icons, `/app/` page with install steps. Hymns you open keep working offline, and "Save all hymns" keeps the whole book on the device.
 - Language setting: both languages still show, the chosen one leads and is the default view.
 - Search engines and AI: titles, descriptions, canonical links, sitemap, structured data, `/llms.txt`.
+- Hymn of the day: set in the console (one day, or many at once from a spreadsheet), published as `/api/hymn-of-the-day.json` so gbmfamily.org shows the same hymn. `/today/` jumps to it.
 - Share previews (WhatsApp, Facebook, X): every hymn has its own picture card in `/assets/share/`.
 - Header and footer are the gbmfamily.org church navigation, so the two sites feel like one.
 
@@ -28,6 +29,7 @@ hymns-of-grace/
 │  ├─ hymns.json                  All 683 hymns. The console edits this file.
 │  ├─ review.json                 Hymns flagged for proofreading
 │  ├─ sections.json               The 24 sections
+│  ├─ hymn-of-the-day.json        Hymn of the day schedule (written by the console; may be missing)
 │  └─ site.json                   Site name, address, church links, socials, copyright line
 ├─ src/
 │  ├─ build.js                    node src/build.js → _site/ (pages, API, sitemap, robots, CNAME)

@@ -32,6 +32,14 @@ Changes to the hymns site (new features, fixes, design) arrive as one small file
 - **"…lacks permission… Workflows: Read and write"**: the update changes the build settings. On GitHub, edit the Hymns of Grace Console key, set **Workflows: Read and write**, and try again.
 - **The Actions run failed** (red cross): open it and click **Re-run all jobs**. If GitHub is having a bad day, try again later. Your install is already saved.
 
+## Setting the hymn of the day
+
+The hymn of the day shows on the hymns site's home page and on gbmfamily.org. Both read it from here, so they always agree. Days you leave empty get an automatic hymn (also the same on both sites).
+
+- **One day:** console → **Hymn of the day** (top bar) → pick the date, type the hymn number (more than one? separate them with commas; the first is the hymn of the day), add a note if you like → **Save this day**. Or press **Set** / **Change** next to any day in the list.
+- **Many days:** **Download the spreadsheet** (the next three months), fill in the numbers in Excel or Google Sheets, save it as CSV, then **Upload a filled spreadsheet**. The console lists every new day, every day it would replace and any line it could not read, before anything changes. Write `clear` in the hymns cell to empty a day.
+- Then press **Publish**. Both sites show the change within a few minutes.
+
 ## Sending the hymns to the developer
 
-If the developer asks for the current hymns (to prepare a content change or look into a problem): **Updates → Download a copy of the content**, and send that file. It includes edits you haven't published yet.
+If the developer asks for the current hymns (to prepare a content change or look into a problem): **Updates → Download a copy of the content**, and send that file. It includes edits you haven't published yet, and the hymn of the day schedule.

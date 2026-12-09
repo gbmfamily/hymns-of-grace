@@ -19,6 +19,21 @@ const sectionsRaw = readJson('data/sections.json');
 const BASE = site.siteUrl.replace(/\/$/, '');
 const TODAY = new Date().toISOString().slice(0, 10);
 
+/* Hymn of the day schedule (data/hymn-of-the-day.json, written by the console). Optional. */
+function loadSchedule() {
+  const f = path.join(ROOT, 'data/hymn-of-the-day.json');
+  const days = {};
+  let raw = {};
+  if (fs.existsSync(f)) raw = JSON.parse(fs.readFileSync(f, 'utf8')).days || {};
+  Object.keys(raw).sort().forEach((d) => {
+    const e = raw[d] || {}, date = HOG.parseDay(d);
+    const list = (Array.isArray(e.hymns) ? e.hymns : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= hymns.length);
+    if (!date || !list.length) { console.warn('Hymn of the day: skipped ' + JSON.stringify(d) + ' (bad date or no valid hymn).'); return; }
+    days[date] = Object.assign({ hymns: list }, e.note && String(e.note).trim() ? { note: String(e.note).trim().slice(0, 200) } : {});
+  });
+  return { timezone: 'Africa/Lagos', updated: TODAY, fallback: Object.assign({}, HOG.HOTD_DEFAULT, { count: hymns.length }), days };
+}
+
 /* ---------- helpers ---------- */
 function write(rel, content) {
   const p = path.join(OUT, rel);
@@ -151,7 +166,7 @@ function header(active) {
 </header>
 <nav class="subbar" aria-label="Hymns of Grace">
   <div class="subbar-in">
-    <a href="/" class="subbar-brand${active === 'home' ? ' is-on' : ''}">${ICON.book}<span>Hymns of Grace</span></a>
+    <a href="/" aria-label="Hymns of Grace home" class="subbar-brand${active === 'home' ? ' is-on' : ''}">${ICON.book}<span class="sb-full">Hymns of Grace</span><span class="sb-short" aria-hidden="true">Hymns</span></a>
     <div class="subbar-links">
       ${sub.slice(1).map(([k, u, l]) => `<a href="${u}" aria-label="${l}"${active === k ? ' class="is-on" aria-current="page"' : ''}>${ICON[k === 'search' ? 'search' : k === 'browse' ? 'list' : 'grid']}<span>${l}</span></a>`).join('')}
     </div>
@@ -291,8 +306,10 @@ function homePage() {
   <div class="container">
     <div class="home-split">
       <div class="today" data-today hidden>
-        <span class="eyebrow">Hymn for today</span>
+        <span class="eyebrow">Hymn of the day</span>
+        <p class="today-note" data-today-note hidden></p>
         <a class="today-card" href="#" data-today-link><span class="today-num" data-today-num></span><span class="today-yo" lang="yo" data-today-yo></span><span class="today-en" data-today-en></span><span class="today-go">Sing it ${ICON.arrow}</span></a>
+        <div class="today-extra" data-today-extra hidden><span>Also today</span><ul></ul></div>
       </div>
       <div class="recent" data-recent hidden>
         <span class="eyebrow">Recently opened</span>
@@ -556,6 +573,14 @@ function offlineShellPage() {
   });
 }
 
+function todayPage() {
+  return page({
+    path: '/today/', title: 'Hymn of the day', noindex: true,
+    description: 'Opens today\'s hymn of the day.',
+    body: `<section class="page-hero">${WAVES}<div class="container"><span class="eyebrow">Hymn of the day</span><h1 data-today-go>Finding today's hymn…</h1><p><a href="/">Go to the home page</a></p></div></section>`
+  });
+}
+
 function llmsTxt() {
   const lines = [
     '# Hymns of Grace', '',
@@ -564,7 +589,8 @@ function llmsTxt() {
     '## Key pages', '',
     `- [All hymns](${BASE}/hymns/): every hymn by number and section`,
     `- [Sections](${BASE}/sections/): the ${sections.length} parts of the book`,
-    `- [JSON API](${BASE}/developers/): /api/index.json, /api/hymns/<n>.json, /api/sections.json`,
+    `- [JSON API](${BASE}/developers/): /api/index.json, /api/hymns/<n>.json, /api/sections.json, /api/hymn-of-the-day.json`,
+    `- [Hymn of the day](${BASE}/today/): opens today's hymn (schedule set by the church)`,
     `- [Copyright](${BASE}/copyright/): takedown requests`,
     `- [Grace Bible Mission](${site.churchUrl}/): the church`, '',
     '## Sections', '',
@@ -622,12 +648,14 @@ async function main() {
   write('search/index.html', searchPage());
   write('developers/index.html', developersPage());
   write('copyright/index.html', copyrightPage());
+  write('today/index.html', todayPage());
   write('404.html', notFoundPage());
 
   // API
   write('api/index.json', json(apiIndex()));
   write('api/sections.json', json(sections.map((s) => ({ yo: s.yo, en: s.en, first: s.first, last: s.last, count: s.count, slug: s.slug, url: BASE + '/sections/' + s.slug + '/' }))));
   hymns.forEach((h) => write(`api/hymns/${h.number}.json`, json(apiHymn(h))));
+  write('api/hymn-of-the-day.json', json(loadSchedule()));
   write('api/search.json', JSON.stringify({ updated: TODAY, hymns: hymns.map((h) => [h.number, HOG.searchText(h)]) }) + '\n');
 
   // Console (served at /admin/), pointing at the built copies of the shared files

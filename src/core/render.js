@@ -144,10 +144,42 @@
     return fold(parts.join(' '));
   }
 
+
+  /* Hymn of the day. Every consumer (this site, gbmfamily.org, the console) uses this rule:
+     a scheduled day wins; otherwise a fixed step through the book from an epoch date. */
+  var HOTD_DEFAULT = { epoch: '2000-01-01', step: 269 };
+  function hotdDate(now, tz) {
+    try { return (now || new Date()).toLocaleDateString('en-CA', { timeZone: tz || 'Africa/Lagos' }); }
+    catch (e) { var d = new Date((now || new Date()).getTime() + 3600000); return d.toISOString().slice(0, 10); }
+  }
+  function dayNumber(date) {         // whole days from 1970-01-01 for a YYYY-MM-DD date
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : NaN;
+  }
+  function hotdFallback(fb, date) {
+    var d = dayNumber(date) - dayNumber(fb.epoch), c = fb.count;
+    return ((d * fb.step) % c + c) % c + 1;
+  }
+  function hotdResolve(sched, date) {
+    var day = sched.days && sched.days[date];
+    if (day && day.hymns && day.hymns.length) return { date: date, number: day.hymns[0], extra: day.hymns.slice(1), note: day.note || null, scheduled: true };
+    return { date: date, number: hotdFallback(sched.fallback, date), extra: [], note: null, scheduled: false };
+  }
+  /* Read "YYYY-MM-DD" or "DD/MM/YYYY" (as spreadsheets often save). Returns YYYY-MM-DD or null. */
+  function parseDay(s) {
+    s = String(s || '').trim(); var m;
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) s = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    else if ((m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s))) s = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    else return null;
+    var n = dayNumber(s); if (isNaN(n)) return null;
+    return new Date(n * 864e5).toISOString().slice(0, 10) === s ? s : null;
+  }
+
   var HOG = {
     LANGS: LANGS, esc: esc, fold: fold, slug: slug, sectionSlug: sectionSlug, titleCase: titleCase,
     hymnUrl: hymnUrl, title: title, stanzaHtml: stanzaHtml, stanzasHtml: stanzasHtml,
-    slides: slides, stanzaLabel: stanzaLabel, check: check, searchText: searchText
+    slides: slides, stanzaLabel: stanzaLabel, check: check, searchText: searchText,
+    HOTD_DEFAULT: HOTD_DEFAULT, hotdDate: hotdDate, hotdResolve: hotdResolve, hotdFallback: hotdFallback, dayNumber: dayNumber, parseDay: parseDay
   };
   root.HOG = HOG;
   if (typeof module !== 'undefined' && module.exports) module.exports = HOG;
