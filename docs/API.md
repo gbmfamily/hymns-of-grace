@@ -267,3 +267,9 @@ fetch('https://hymns.gbmfamily.org/api/hymns/245.json')
 ```
 
 (For real use, escape the text before putting it in `innerHTML`, as the module above does.)
+
+## Other machine-readable files
+
+- `/llms.txt`: a short plain-text guide to the site and this API for AI assistants.
+- `/sitemap.xml` and `/robots.txt`.
+- `/assets/share/<n>.jpg`: the 1200×630 share picture for hymn n (used in link previews).

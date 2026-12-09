@@ -59,13 +59,18 @@ const ICON = {
   share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
   church: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v6M9 5h6M5 22V12l7-4 7 4v10M9 22v-5a3 3 0 0 1 6 0v5"/></svg>',
   grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
-  arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+  arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  lang: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3M10 18h4"/></svg>',
+  offline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>'
 };
 
 function head(p) {
   const url = BASE + p.path;
   const title = p.title ? p.title + ' · ' + site.name : site.name + ' · ' + site.church;
   const desc = p.description || site.description;
+  const ogTitle = p.ogTitle || p.title || site.name;
+  const img = p.image || { url: BASE + '/assets/img/share.png', type: 'image/png', alt: site.name + ': hymns in Yorùbá and English' };
   return `<!DOCTYPE html>
 <html lang="${p.lang || 'en'}">
 <head>
@@ -74,23 +79,40 @@ function head(p) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
+<meta name="robots" content="${p.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}">
 <meta name="theme-color" content="#0d1b2a">
 <meta property="og:type" content="${p.ogType || 'website'}">
 <meta property="og:site_name" content="${esc(site.name)}">
-<meta property="og:title" content="${esc(p.title || site.name)}">
+<meta property="og:locale" content="en_NG">
+<meta property="og:locale:alternate" content="yo_NG">
+<meta property="og:title" content="${esc(ogTitle)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${BASE}/assets/img/share.png">
+<meta property="og:image" content="${esc(img.url)}">
+<meta property="og:image:secure_url" content="${esc(img.url)}">
+<meta property="og:image:type" content="${img.type}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(img.alt)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(ogTitle)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<meta name="twitter:image" content="${esc(img.url)}">
+<meta name="twitter:image:alt" content="${esc(img.alt)}">
 <link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32">
 <link rel="icon" href="/assets/img/favicon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hymns">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="application-name" content="Hymns of Grace">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/site.css?v=${V}">
-<script>try{var d=document.documentElement,l=localStorage;d.dataset.lang=l.getItem('hog.lang')||'both';d.style.setProperty('--lyric-scale',l.getItem('hog.size')||'1')}catch(e){document.documentElement.dataset.lang='both'}</script>
+<script>try{var d=document.documentElement,l=localStorage;d.dataset.lang=l.getItem('hog.lang')||'both';d.dataset.lead=l.getItem('hog.lead')||'yo';d.style.setProperty('--lyric-scale',l.getItem('hog.size')||'1')}catch(e){document.documentElement.dataset.lang='both';document.documentElement.dataset.lead='yo'}</script>
 ${p.jsonld ? `<script type="application/ld+json">${JSON.stringify(p.jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 ${p.extraHead || ''}
 </head>`;
@@ -133,6 +155,8 @@ function header(active) {
     <div class="subbar-links">
       ${sub.slice(1).map(([k, u, l]) => `<a href="${u}" aria-label="${l}"${active === k ? ' class="is-on" aria-current="page"' : ''}>${ICON[k === 'search' ? 'search' : k === 'browse' ? 'list' : 'grid']}<span>${l}</span></a>`).join('')}
     </div>
+    <button type="button" class="sb-btn" data-settings-open aria-label="Language settings" title="Language">${ICON.lang}<span class="sb-lead" data-lead-label>YO</span></button>
+    <a href="/app/" class="sb-btn sb-app" data-install aria-label="Get the app" title="Get the app">${ICON.phone}</a>
     <form class="jump" action="/hymns/" role="search" data-jump>
       <label for="jump-n" class="sr">Go to hymn number</label>
       <input id="jump-n" name="n" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="No." autocomplete="off">
@@ -164,6 +188,8 @@ function footer() {
           <li><a href="/sections/">Sections</a></li>
           <li><a href="/search/">Search</a></li>
           <li><a href="/developers/">Hymns on your website</a></li>
+          <li><a href="/app/">Get the app</a></li>
+          <li><a href="/copyright/">Copyright</a></li>
         </ul>
       </div>
       <div class="footer-links">
@@ -179,6 +205,7 @@ function footer() {
         <div class="social-links-row">${soc}</div>
       </div>
     </div>
+    <p class="footer-takedown">Do you hold the copyright to a hymn or translation here and want it removed? <a href="/copyright/">Tell us</a> and we will take it down.</p>
     <div class="footer-bottom">
       <p>${esc(site.copyright)}</p>
       <p>Founded ${esc(site.founded)} · Osogbo, Osun State, Nigeria</p>
@@ -195,6 +222,15 @@ ${header(p.active)}
 ${p.body}
 </main>
 ${footer()}
+<div class="settings" data-settings hidden role="dialog" aria-modal="true" aria-labelledby="set-h">
+  <div class="settings-card">
+    <h2 id="set-h">Your language</h2>
+    <p>Which language do you sing in most? It comes first everywhere. The other language still shows beside it.</p>
+    <div class="seg seg--big" role="group" aria-label="Lead language"><button type="button" data-lead="yo" lang="yo">Yorùbá</button><button type="button" data-lead="en">English</button></div>
+    <label class="set-check"><input type="checkbox" data-lead-only> Show only my language at first (you can still switch on any hymn)</label>
+    <button type="button" class="btn btn-primary" data-settings-close>Done</button>
+  </div>
+</div>
 <script src="/assets/js/render.js?v=${V}" defer></script>
 <script src="/assets/js/site.js?v=${V}" defer></script>
 </body>
@@ -244,6 +280,7 @@ function homePage() {
       <button type="submit" class="btn btn-primary">Search</button>
     </form>
     <div class="search-results search-results--hero" data-search-results hidden></div>
+    <div class="leadpick" data-leadpick hidden><span>I sing mostly in</span><button type="button" data-lead="yo" lang="yo">Yorùbá</button><button type="button" data-lead="en">English</button></div>
     <div class="numpad" aria-label="Quick numbers">
       ${[1, 50, 100, 200, 300, 400, 500, 600].map((n) => `<a href="/hymns/${n}/">${n}</a>`).join('')}
       <a href="/hymns/" class="numpad-all">All ${ICON.arrow}</a>
@@ -277,7 +314,7 @@ function homePage() {
       <h2>Service mode</h2>
       <p>Open any hymn and tap <strong>Service mode</strong>: big words, one verse at a time, refrain after every verse, and the screen stays awake.</p>
     </div>
-    <a class="btn btn-primary" href="/hymns/1/">Try it with hymn 1 ${ICON.arrow}</a>
+    <div class="cta-btns"><a class="btn btn-primary" href="/hymns/1/#service">Try it with hymn 1 ${ICON.arrow}</a><a class="btn btn-outline" href="/app/">${ICON.phone} Get the app</a></div>
   </div>
 </section>`
   });
@@ -314,13 +351,26 @@ function sectionPage(s, i) {
   return page({
     path: `/sections/${s.slug}/`, active: 'sections', title: s.name,
     description: `${s.name} (${s.nameYo}): hymns ${s.first} to ${s.last} of Hymns of Grace, in Yorùbá and English.`,
-    jsonld: breadcrumbLd([['/', site.name], ['/sections/', 'Sections'], [`/sections/${s.slug}/`, s.name]]),
+    jsonld: [breadcrumbLd([['/', site.name], ['/sections/', 'Sections'], [`/sections/${s.slug}/`, s.name]]), {
+      '@context': 'https://schema.org', '@type': 'ItemList', name: s.name + ' · ' + site.name, numberOfItems: list.length,
+      itemListElement: list.map((h, k) => ({ '@type': 'ListItem', position: k + 1, url: BASE + HOG.hymnUrl(h.number), name: h.number + '. ' + (h.title.yo || h.title.en) }))
+    }],
     body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], ['/sections/', 'Sections'], [null, s.name]])}
 <span class="eyebrow eyebrow--light">Hymns ${s.first}–${s.last}</span><h1>${esc(s.name)}</h1><p class="page-hero-yo" lang="yo">${esc(s.nameYo)}</p></div></section>
 <div class="container listwrap"><ul class="hlist">${list.map(hymnRow).join('')}</ul>
 <nav class="pager">${prev ? `<a href="/sections/${prev.slug}/" class="pager-prev">${ICON.prev}<span><small>Previous section</small>${esc(prev.name)}</span></a>` : '<span></span>'}${next ? `<a href="/sections/${next.slug}/" class="pager-next"><span><small>Next section</small>${esc(next.name)}</span>${ICON.next}</a>` : ''}</nav></div>`
   });
 }
+
+function hymnDesc(h, s) {
+  const st = h.stanzas[0] || {};
+  const two = (a) => (a || []).slice(0, 2).map((l) => l.replace(/[\s,;:.!?]+$/, '')).join(' / ');
+  const yo = two(st.yo), en = two(st.en);
+  const words = [yo, en].filter(Boolean).join(' · ');
+  const d = `Hymn ${h.number}${s ? ', ' + s.name : ''}, in Yorùbá and English. ${words}`;
+  return d.length > 200 ? d.slice(0, 197).replace(/\s+\S*$/, '') + '…' : d;
+}
+const shareV = (h) => crypto.createHash('md5').update((h.title.yo || '') + '|' + (h.title.en || '')).digest('hex').slice(0, 6);
 
 function hymnPage(h, i) {
   const s = sectionOf(h);
@@ -341,7 +391,9 @@ function hymnPage(h, i) {
   return page({
     path: HOG.hymnUrl(h.number), active: 'hymn', bodyClass: 'hymn-page', ogType: 'article',
     title: `${h.number}. ${main}${sub ? ' (' + sub + ')' : ''}`,
-    description: `Hymn ${h.number} in Hymns of Grace${s ? ', ' + s.name : ''}. ${firstLines}`,
+    ogTitle: `Hymn ${h.number}: ${main}${sub ? ' · ' + sub : ''}`,
+    description: hymnDesc(h, s),
+    image: SHARE[h.number] ? { url: `${BASE}/assets/share/${h.number}.jpg?v=${shareV(h)}`, type: 'image/jpeg', alt: `Hymn ${h.number}: ${main}${sub ? ' / ' + sub : ''}. Hymns of Grace, Grace Bible Mission` } : null,
     jsonld: [breadcrumbLd([['/', site.name], s ? [`/sections/${s.slug}/`, s.name] : ['/hymns/', 'All hymns'], [HOG.hymnUrl(h.number), `${h.number}. ${main}`]]), {
       '@context': 'https://schema.org', '@type': 'MusicComposition', name: main, alternateName: sub || undefined,
       url: BASE + HOG.hymnUrl(h.number), position: h.number, inLanguage: ['yo', 'en'],
@@ -357,8 +409,7 @@ function hymnPage(h, i) {
     <div class="hymn-head">
       <span class="hymn-no" aria-label="Hymn number ${h.number}">${h.number}</span>
       <div class="hymn-titles">
-        <h1 lang="${yo ? 'yo' : 'en'}">${esc(main)}</h1>
-        ${sub ? `<p class="hymn-sub">${esc(sub)}</p>` : ''}
+        <h1>${yo ? `<span class="ht ht-yo" lang="yo">${esc(yo)}</span>` : ''}${en ? `<span class="ht ht-en" lang="en">${esc(en)}</span>` : ''}</h1>
       </div>
     </div>
     <div class="chips-row">${meta}</div>
@@ -384,7 +435,7 @@ function hymnPage(h, i) {
   ${sc}${note}
   <div class="stanzas" data-stanzas>${HOG.stanzasHtml(h)}</div>
   ${h.author ? `<p class="author">Words: ${esc(h.author)}</p>` : ''}
-  <p class="hymn-foot"><a href="/api/hymns/${h.number}.json">JSON</a> · <a href="/developers/">Use this hymn on your site</a></p>
+  <p class="hymn-foot"><a href="/api/hymns/${h.number}.json">JSON</a> · <a href="/developers/">Use this hymn on your site</a> · <a href="/copyright/">Copyright</a></p>
 </div>
 <nav class="hymn-nav" aria-label="Previous and next hymn">
   ${prev ? `<a href="${HOG.hymnUrl(prev.number)}" class="hn-prev" rel="prev">${ICON.prev}<span><small>${prev.number}</small><span class="hn-t">${esc(prev.title.yo || prev.title.en)}</span></span></a>` : '<span></span>'}
@@ -409,7 +460,7 @@ function hymnPage(h, i) {
 
 function searchPage() {
   return page({
-    path: '/search/', active: 'search', title: 'Search',
+    path: '/search/', active: 'search', title: 'Search', noindex: true,
     description: 'Search Hymns of Grace by number, title or any line, in Yorùbá or English. Accents and under-dots are optional.',
     body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'Search']])}<h1>Search</h1>
 <form class="bigsearch" action="/search/" role="search" data-search-form>
@@ -453,9 +504,80 @@ fetch('${BASE}/api/hymns/245.json')
   });
 }
 
+function copyrightPage() {
+  const mail = site.copyrightEmail || site.email;
+  const subject = encodeURIComponent('Hymns of Grace: copyright request');
+  const body = encodeURIComponent('Hymn number(s):\nYour name:\nWhat you hold the rights to (words, translation, or both):\nHow we can reach you:\n');
+  return page({
+    path: '/copyright/', title: 'Copyright and takedown requests',
+    description: 'How to ask Grace Bible Mission to remove a hymn or translation from Hymns of Grace if you hold its copyright.',
+    body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'Copyright']])}<h1>Copyright</h1><p>Hymns of Grace is shared freely so that churches can sing together.</p></div></section>
+<div class="container prose">
+<p>Hymns of Grace is the hymn book of ${esc(site.church)}. Many of its hymns are old and in the public domain. Some words or translations may still belong to their authors, translators or publishers.</p>
+<h2>If you hold the copyright</h2>
+<p>If you own the rights to a hymn or a translation on this site and would like it removed, please tell us. We will take it down promptly, without argument, and reply to let you know.</p>
+<p>Please include:</p>
+<ul class="plain-list"><li>the hymn number or numbers (shown on each hymn page)</li><li>what you hold the rights to: the words, the translation, or both</li><li>your name and how we can reach you</li></ul>
+${mail ? `<p><a class="btn btn-primary" href="mailto:${esc(mail)}?subject=${subject}&amp;body=${body}">Email ${esc(mail)}</a></p>` : ''}
+<p>You can also reach the church through <a href="${esc(site.visitUs.url)}">gbmfamily.org</a>.</p>
+<h2>Using these hymns</h2>
+<p>Churches may show these hymns in services and link to them. Other websites can show them through our <a href="/developers/">free hymn feed</a>, as long as they link back to the hymn's page here, so a removal on this site also reaches them.</p>
+</div>`
+  });
+}
+
+function appPage() {
+  return page({
+    path: '/app/', title: 'Get the app',
+    description: 'Put Hymns of Grace on your phone like an app: it opens full screen from your home screen and works without internet. Free, no app store needed.',
+    body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'Get the app']])}<h1>Hymns on your phone</h1><p>Open Hymns of Grace from your home screen like any app. It works without internet once saved. Free, and no app store needed.</p>
+<div class="app-cta"><button type="button" class="btn btn-primary btn-lg" data-install-btn hidden>${ICON.phone} Install the app</button><p class="app-done" data-installed hidden>✓ The app is installed on this device.</p></div></div></section>
+<div class="container prose app">
+<div class="app-grid">
+  <section class="app-card" data-os="android"><h2>Android</h2><ol><li>Open <b>hymns.gbmfamily.org</b> in <b>Chrome</b>.</li><li>Tap <b>Install the app</b> above, or the menu <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Tap <b>Install</b>. The Hymns icon appears with your apps.</li></ol></section>
+  <section class="app-card" data-os="ios"><h2>iPhone and iPad</h2><ol><li>Open <b>hymns.gbmfamily.org</b> in <b>Safari</b>.</li><li>Tap the <b>Share</b> button <span class="ios-share" aria-hidden="true">⬆︎</span> at the bottom (or top on iPad).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></section>
+  <section class="app-card" data-os="desktop"><h2>Computer</h2><ol><li>Open the site in <b>Chrome</b> or <b>Edge</b>.</li><li>Click the install icon at the right of the address bar, or <b>Install the app</b> above.</li></ol></section>
+</div>
+<section class="offline-box">
+  <h2>${ICON.offline} Every hymn without internet</h2>
+  <p>Hymns you open are kept on this device by themselves. To keep <b>all ${hymns.length}</b> ready for a service with no network, save them once (about 3 MB).</p>
+  <button type="button" class="btn btn-primary" data-save-all>Save all hymns on this device</button>
+  <div class="progress" data-save-progress hidden><div class="progress-bar"><span data-save-bar></span></div><p data-save-text></p></div>
+</section>
+</div>`
+  });
+}
+
+/* Served by the service worker for any hymn that was saved as data but never opened. */
+function offlineShellPage() {
+  return page({
+    path: '/offline-hymn/', title: 'Hymn', noindex: true, bodyClass: 'hymn-page',
+    body: `<div data-offline-shell><section class="page-hero">${WAVES}<div class="container"><h1>Loading…</h1><p>Opening the saved copy of this hymn.</p></div></section></div>`
+  });
+}
+
+function llmsTxt() {
+  const lines = [
+    '# Hymns of Grace', '',
+    `> The hymn book of ${site.church} (Nigeria): ${hymns.length} hymns, each in Yorùbá and English side by side, published at ${BASE}/ with one page per hymn and a free JSON API.`, '',
+    `Each hymn page (${BASE}/hymns/<number>/) has the number, both titles, meter, section, scripture and every stanza in both languages. Hymns are cited by number, e.g. "Hymns of Grace 245" or "GBM hymn 245".`, '',
+    '## Key pages', '',
+    `- [All hymns](${BASE}/hymns/): every hymn by number and section`,
+    `- [Sections](${BASE}/sections/): the ${sections.length} parts of the book`,
+    `- [JSON API](${BASE}/developers/): /api/index.json, /api/hymns/<n>.json, /api/sections.json`,
+    `- [Copyright](${BASE}/copyright/): takedown requests`,
+    `- [Grace Bible Mission](${site.churchUrl}/): the church`, '',
+    '## Sections', '',
+    ...sections.map((x) => `- [${x.name} (${x.nameYo})](${BASE}/sections/${x.slug}/): hymns ${x.first} to ${x.last}`), '',
+    '## Hymns', '',
+    ...hymns.map((h) => `- [${h.number}. ${h.title.yo || h.title.en}${h.title.yo && h.title.en ? ' / ' + h.title.en : ''}](${BASE}${HOG.hymnUrl(h.number)})`), ''
+  ];
+  return lines.join('\n');
+}
+
 function notFoundPage() {
   return page({
-    path: '/404.html', title: 'Not found',
+    path: '/404.html', title: 'Not found', noindex: true,
     body: `<section class="page-hero">${WAVES}<div class="container"><h1>Page not found</h1><p>That page isn't here. Try a hymn number.</p>
 <form class="bigsearch" action="/search/" role="search"><label for="q" class="sr">Search hymns</label>${ICON.search}<input id="q" name="q" type="search" placeholder="Number, title or words" autocomplete="off"><button type="submit" class="btn btn-primary">Search</button></form></div></section>
 <script>(function(){var m=location.pathname.match(/^\\/(?:hymns?\\/)?(\\d{1,3})\\/?$/);if(m)location.replace('/hymns/'+(+m[1])+'/');})();</script>`
@@ -480,9 +602,11 @@ function apiIndex() {
 }
 
 /* ---------- run ---------- */
-function main() {
+let SHARE = {};
+async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
+  if (!process.env.NO_SHARE_IMAGES) SHARE = await require('./share-images.js').generate({ hymns, root: ROOT, outDir: path.join(OUT, 'assets/share'), esc });
 
   copyDir(path.join(ROOT, 'src/assets'), path.join(OUT, 'assets'));
   fs.copyFileSync(path.join(ROOT, 'src/core/render.js'), path.join(OUT, 'assets/js/render.js'));
@@ -492,8 +616,12 @@ function main() {
   write('sections/index.html', sectionsIndexPage());
   sections.forEach((s, i) => write(`sections/${s.slug}/index.html`, sectionPage(s, i)));
   hymns.forEach((h, i) => write(`hymns/${h.number}/index.html`, hymnPage(h, i)));
+  write('app/index.html', appPage());
+  write('offline-hymn/index.html', offlineShellPage());
+  write('llms.txt', llmsTxt());
   write('search/index.html', searchPage());
   write('developers/index.html', developersPage());
+  write('copyright/index.html', copyrightPage());
   write('404.html', notFoundPage());
 
   // API
@@ -510,14 +638,22 @@ function main() {
   // Service worker, manifest, robots, sitemap, CNAME
   write('sw.js', fs.readFileSync(path.join(ROOT, 'src/sw.js'), 'utf8').replace('__VERSION__', V));
   write('site.webmanifest', json({
-    name: site.name, short_name: site.shortName, start_url: '/', scope: '/', display: 'standalone',
-    background_color: '#0d1b2a', theme_color: '#0d1b2a', description: site.description,
-    icons: [{ src: '/assets/img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/assets/img/icon-512.png', sizes: '512x512', type: 'image/png' }]
+    id: '/', name: site.name, short_name: 'Hymns', lang: 'en', dir: 'ltr', start_url: '/?source=app', scope: '/', display: 'standalone',
+    orientation: 'any', background_color: '#0d1b2a', theme_color: '#0d1b2a', description: site.description, categories: ['books', 'music', 'lifestyle'],
+    icons: [
+      { src: '/assets/img/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/assets/img/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/assets/img/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+    ],
+    shortcuts: [
+      { name: 'Search hymns', short_name: 'Search', url: '/search/', icons: [{ src: '/assets/img/icon-192.png', sizes: '192x192' }] },
+      { name: 'All hymns', short_name: 'All', url: '/hymns/', icons: [{ src: '/assets/img/icon-192.png', sizes: '192x192' }] }
+    ]
   }));
   const allowAnswer = ['Googlebot', 'Bingbot', 'Applebot', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'DuckAssistBot', 'MistralAI-User'];
   const blockTrain = ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Meta-ExternalAgent', 'Bytespider', 'cohere-ai', 'cohere-training-data-crawler', 'Amazonbot', 'Diffbot', 'omgili', 'Timpibot'];
-  write('robots.txt', `# Hymns of Grace\n# Content-Signal: search=yes, ai-input=yes, ai-train=no\n\n${allowAnswer.map((b) => `User-agent: ${b}\nAllow: /\nDisallow: /admin/\n`).join('\n')}\n${blockTrain.map((b) => `User-agent: ${b}\nDisallow: /\n`).join('\n')}\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=no\nAllow: /\nDisallow: /admin/\n\nSitemap: ${BASE}/sitemap.xml\n`);
-  const urls = ['/', '/hymns/', '/sections/', '/search/', '/developers/']
+  write('robots.txt', `# Hymns of Grace\n# Content-Signal: search=yes, ai-input=yes, ai-train=no\n\n${allowAnswer.map((b) => `User-agent: ${b}\nAllow: /\nDisallow: /admin/\n`).join('\n')}\n${blockTrain.map((b) => `User-agent: ${b}\nDisallow: /\n`).join('\n')}\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=no\nAllow: /\nDisallow: /admin/\n\nSitemap: ${BASE}/sitemap.xml\n# Summary for AI assistants: ${BASE}/llms.txt\n`);
+  const urls = ['/', '/hymns/', '/sections/', '/app/', '/developers/', '/copyright/']
     .concat(sections.map((s) => `/sections/${s.slug}/`))
     .concat(hymns.map((h) => HOG.hymnUrl(h.number)));
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${BASE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}\n</urlset>\n`);
@@ -527,4 +663,4 @@ function main() {
   console.log(`Built ${hymns.length} hymns, ${sections.length} sections → ${path.relative(ROOT, OUT) || OUT} (assets v${V})`);
 }
 
-main();
+main().catch((e) => { console.error(e); process.exit(1); });

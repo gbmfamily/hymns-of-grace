@@ -1,11 +1,17 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "installed": [
     {
       "version": "1.0.0",
       "title": "The whole hymns site",
       "installedAt": "2026-12-09T08:43:51.570Z",
       "files": 4
+    },
+    {
+      "version": "1.1.0",
+      "title": "App, language setting, better sharing and search, copyright notice",
+      "installedAt": "2026-12-09T08:46:34.965Z",
+      "files": 12
     }
   ]
 }

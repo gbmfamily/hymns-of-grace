@@ -73,7 +73,7 @@ Add `https://hymns.gbmfamily.org` to Google Search Console and Bing Webmaster To
 
 ## 9. Copyright
 
-The site publishes the full words of every hymn. Many are old and public domain, but some texts and translations in Hymns of Grace may still be under copyright. Whether and how to publish them is your decision; the footer line is in `data/site.json` if you want to change it.
+The site publishes the full words of every hymn. Many are old and public domain, but some texts and translations in Hymns of Grace may still be under copyright. Whether and how to publish them is your decision. The site carries a takedown notice: every page's footer and the **/copyright/** page invite copyright holders to ask for a hymn or translation to be removed, by email to the address in `copyrightEmail` in `data/site.json` (set to info@gbmfamily.org). To remove a hymn after a request, open it in the console, clear its words, put a short note such as "Removed at the request of the copyright holder" in the Note field, and publish.
 
 ## Security notes
 

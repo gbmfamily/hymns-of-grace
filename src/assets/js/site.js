@@ -154,8 +154,9 @@
   }
 
   /* ── Hymn page ────────────────────────────────────── */
-  var dataEl = $('#hymn-data');
-  if (dataEl) {
+  function initHymn() {
+    var dataEl = $('#hymn-data');
+    if (!dataEl) return;
     var hymn = JSON.parse(dataEl.textContent);
     var root = document.documentElement;
     recent = recent.filter(function (r) { return r.n !== hymn.number; });
@@ -228,7 +229,7 @@
     }
     function wake() { if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); }
     function open() {
-      svLang = root.dataset.lang || 'both'; $('[data-sv-title]').textContent = HOG.title(hymn, svLang === 'en' ? 'en' : 'yo');
+      svLang = root.dataset.lang || 'both'; $('[data-sv-title]').textContent = HOG.title(hymn, svLang === 'both' ? (root.dataset.lead || 'yo') : svLang);
       sv.hidden = false; document.body.style.overflow = 'hidden'; cur = 0; applySv(); build(); wake();
       if (sv.requestFullscreen && matchMedia('(pointer: coarse)').matches) sv.requestFullscreen().catch(function () {});
       history.pushState({ sv: 1 }, '');
@@ -266,6 +267,117 @@
     stage.addEventListener('click', function (e) { if (e.target.closest('a,button')) return; var w = stage.clientWidth; go(cur + (e.clientX > w / 3 ? 1 : -1)); });
     if (location.hash === '#service') open();
     document.addEventListener('visibilitychange', function () { if (!sv.hidden && document.visibilityState === 'visible') wake(); });
+  }
+  initHymn();
+
+  /* ── Language: which one leads ────────────────────── */
+  var docEl = document.documentElement;
+  function leadLabel() { $$('[data-lead-label]').forEach(function (e) { e.textContent = (docEl.dataset.lead || 'yo').toUpperCase(); }); }
+  function setLead(l, only) {
+    docEl.dataset.lead = l; store.set('lead', l);
+    if (only != null) { var v = only ? l : 'both'; docEl.dataset.lang = v; store.set('lang', v); $$('[data-set-lang]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.setLang === v); }); }
+    $$('[data-lead]').forEach(function (b) { if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', b.dataset.lead === l); });
+    leadLabel();
+  }
+  leadLabel();
+  var setBox = $('[data-settings]');
+  function openSettings() {
+    if (!setBox) return;
+    setBox.hidden = false;
+    $$('[data-lead]', setBox).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lead === (docEl.dataset.lead || 'yo')); });
+    var only = $('[data-lead-only]', setBox); if (only) only.checked = docEl.dataset.lang !== 'both';
+    var first = $('[aria-pressed="true"]', setBox); if (first) first.focus();
+  }
+  function closeSettings() { if (setBox) setBox.hidden = true; }
+  $$('[data-settings-open]').forEach(function (b) { b.addEventListener('click', openSettings); });
+  if (setBox) {
+    setBox.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-lead]');
+      if (b) setLead(b.dataset.lead, $('[data-lead-only]', setBox).checked);
+      if (e.target === setBox || e.target.closest('[data-settings-close]')) closeSettings();
+    });
+    $('[data-lead-only]', setBox).addEventListener('change', function (e) { setLead(docEl.dataset.lead || 'yo', e.target.checked); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !setBox.hidden) closeSettings(); });
+  }
+  var pick = $('[data-leadpick]');
+  if (pick && !store.get('lead', null)) {
+    pick.hidden = false;
+    pick.addEventListener('click', function (e) { var b = e.target.closest('[data-lead]'); if (!b) return; setLead(b.dataset.lead); pick.innerHTML = '<span>✓ ' + (b.dataset.lead === 'yo' ? 'Yorùbá' : 'English') + ' first. Change it any time with the globe button.</span>'; });
+  }
+
+  /* ── App: install, iPhone steps, save everything offline ── */
+  var deferred = null, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var ua = navigator.userAgent, isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), isAndroid = /Android/.test(ua);
+  var you = $('.app-card[data-os="' + (isIOS ? 'ios' : isAndroid ? 'android' : 'desktop') + '"]');
+  if (you) { you.classList.add('is-you'); you.parentNode.insertBefore(you, you.parentNode.firstChild); }
+  if (standalone) { $$('[data-installed]').forEach(function (e) { e.hidden = false; }); $$('[data-install]').forEach(function (e) { e.hidden = true; }); }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    $$('[data-install-btn]').forEach(function (b) { b.hidden = false; });
+  });
+  $$('[data-install-btn]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.then(function () { deferred = null; b.hidden = true; });
+    });
+  });
+  window.addEventListener('appinstalled', function () { $$('[data-installed]').forEach(function (e) { e.hidden = false; }); $$('[data-install-btn]').forEach(function (b) { b.hidden = true; }); });
+
+  var saveBtn = $('[data-save-all]');
+  if (saveBtn) {
+    if (!('caches' in window)) { saveBtn.disabled = true; saveBtn.textContent = 'This browser cannot save for offline'; }
+    saveBtn.addEventListener('click', function () {
+      var prog = $('[data-save-progress]'), bar = $('[data-save-bar]'), txt = $('[data-save-text]');
+      saveBtn.disabled = true; prog.hidden = false; txt.textContent = 'Starting…';
+      index().then(function (list) {
+        var urls = ['/', '/hymns/', '/search/', '/offline-hymn/', '/api/index.json', '/api/sections.json', '/api/search.json']
+          .concat(list.map(function (h) { return '/api/hymns/' + h.number + '.json'; }));
+        var done = 0, failed = 0, total = urls.length;
+        return caches.open('hog-runtime').then(function (cache) {
+          var i = 0;
+          function worker() {
+            if (i >= urls.length) return Promise.resolve();
+            var u = urls[i++];
+            return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return cache.put(u, r); })
+              .catch(function () { failed++; })
+              .then(function () { done++; bar.style.width = Math.round(done / total * 100) + '%'; txt.textContent = 'Saved ' + done + ' of ' + total + '…'; return worker(); });
+          }
+          return Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function () {
+            store.set('savedAll', new Date().toISOString());
+            txt.textContent = failed ? 'Saved, but ' + failed + ' could not be fetched. Try again with a better connection.' : '✓ All ' + list.length + ' hymns are saved on this device. They open even without internet.';
+            saveBtn.disabled = false; saveBtn.textContent = 'Save again (refresh)';
+          });
+        });
+      }).catch(function () { txt.textContent = 'Could not save right now. Check the connection and try again.'; saveBtn.disabled = false; });
+    });
+    var when = store.get('savedAll', null);
+    if (when) { saveBtn.textContent = 'Save again (refresh)'; var pr = $('[data-save-progress]'); pr.hidden = false; $('[data-save-bar]').style.width = '100%'; $('[data-save-text]').textContent = '✓ Saved on this device on ' + new Date(when).toLocaleDateString() + '.'; }
+  }
+
+  /* ── Offline shell: a saved hymn that was never opened ── */
+  var shell = $('[data-offline-shell]');
+  if (shell) {
+    var m = location.pathname.match(/^\/hymns\/(\d+)\/?$/), n = m ? +m[1] : 0;
+    var I = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+    var fail = function () { shell.innerHTML = '<section class="page-hero"><div class="container"><h1>Not saved yet</h1><p>This hymn is not on this device. Connect to the internet to open it, or save every hymn from <a href="/app/" style="color:#fff">Get the app</a>.</p></div></section>'; };
+    if (!n) fail();
+    else fetch('/api/hymns/' + n + '.json').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (h) {
+      document.title = h.number + '. ' + HOG.title(h, 'yo') + ' · Hymns of Grace';
+      var refrain = h.stanzas.some(function (s) { return s.type === 'refrain'; });
+      shell.innerHTML = '<article class="hymn" data-hymn="' + h.number + '"><header class="hymn-hero"><div class="container hymn-hero-in"><div class="hymn-head"><span class="hymn-no">' + h.number + '</span><div class="hymn-titles"><h1>' +
+        (h.title.yo ? '<span class="ht ht-yo" lang="yo">' + esc(h.title.yo) + '</span>' : '') + (h.title.en ? '<span class="ht ht-en" lang="en">' + esc(h.title.en) + '</span>' : '') + '</h1></div></div><div class="chips-row"><span class="chip">Saved copy</span></div></div></header>' +
+        '<div class="tools"><div class="container tools-in"><div class="seg" role="group" aria-label="Language"><button type="button" data-set-lang="yo" lang="yo">Yorùbá</button><button type="button" data-set-lang="both">Both</button><button type="button" data-set-lang="en">English</button></div>' +
+        '<div class="tools-right"><button type="button" class="tbtn" data-size="-1" aria-label="Smaller text">A−</button><button type="button" class="tbtn" data-size="1" aria-label="Larger text">A+</button>' + (refrain ? '<button type="button" class="tbtn tbtn--toggle" data-refrain aria-pressed="false">↻ <span>Refrain</span></button>' : '') +
+        '<button type="button" class="tbtn tbtn--share" data-share aria-label="Share">⇪</button><button type="button" class="btn btn-primary btn-service" data-service>' + I('M3 4h18v12H3zM8 20h8M12 16v4') + '<span>Service mode</span></button></div></div></div>' +
+        '<div class="container hymn-body"><div class="stanzas" data-stanzas>' + HOG.stanzasHtml(h) + '</div>' + (h.author ? '<p class="author">Words: ' + esc(h.author) + '</p>' : '') + '</div>' +
+        '<nav class="hymn-nav">' + (n > 1 ? '<a href="/hymns/' + (n - 1) + '/" class="hn-prev">' + I('m15 18-6-6 6-6') + '<span><small>' + (n - 1) + '</small></span></a>' : '<span></span>') + '<a href="/hymns/" class="hn-all" aria-label="All hymns">' + I('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01') + '</a>' +
+        (n < MAX ? '<a href="/hymns/' + (n + 1) + '/" class="hn-next"><span><small>' + (n + 1) + '</small></span>' + I('m9 18 6-6-6-6') + '</a>' : '<span></span>') + '</nav>' +
+        '<script type="application/json" id="hymn-data">' + JSON.stringify({ number: h.number, title: h.title, stanzas: h.stanzas }).replace(/</g, '\\u003c') + '<\/script></article>' +
+        '<div class="service" data-service-view hidden role="dialog" aria-modal="true" aria-label="Service mode"><div class="sv-top"><span class="sv-no">' + h.number + '</span><span class="sv-title" data-sv-title></span><div class="sv-ctl"><button type="button" data-sv-lang>Both</button><button type="button" data-sv-size="-1">A−</button><button type="button" data-sv-size="1">A+</button>' +
+        (refrain ? '<button type="button" data-sv-refrain aria-pressed="true">↻ <span>Refrain</span></button>' : '') + '<button type="button" data-sv-close aria-label="Close service mode">✕</button></div></div><div class="sv-stage" data-sv-stage></div><div class="sv-bottom"><button type="button" data-sv-prev aria-label="Previous verse">' + I('m15 18-6-6 6-6') + '</button><span class="sv-dots" data-sv-dots></span><button type="button" data-sv-next aria-label="Next verse">' + I('m9 18 6-6-6-6') + '</button></div></div>';
+      initHymn();
+    }).catch(fail);
   }
 
   /* ── Offline ──────────────────────────────────────── */

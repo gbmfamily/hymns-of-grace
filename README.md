@@ -12,7 +12,10 @@ The Grace Bible Mission hymn book, Hymns of Grace: 683 hymns in Yorùbá and Eng
 - Search by number, title or any line, in either language. Accents and under-dots are optional.
 - Yorùbá / Both / English switch (side by side on wide screens), text size, refrain repeat, share.
 - **Service mode**: big words, one stanza at a time, swipe or arrow keys, refrain after every verse, screen kept awake. Link straight to it with `/hymns/<n>/#service`.
-- Hymns you open keep working offline (service worker).
+- Installable as an app (phones and computers): manifest, icons, `/app/` page with install steps. Hymns you open keep working offline, and "Save all hymns" keeps the whole book on the device.
+- Language setting: both languages still show, the chosen one leads and is the default view.
+- Search engines and AI: titles, descriptions, canonical links, sitemap, structured data, `/llms.txt`.
+- Share previews (WhatsApp, Facebook, X): every hymn has its own picture card in `/assets/share/`.
 - Header and footer are the gbmfamily.org church navigation, so the two sites feel like one.
 
 ## Folders
@@ -46,6 +49,8 @@ cd _site && python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000.
+
+The share pictures are drawn with headless Chrome or Chromium (found automatically, or set `CHROME=/path/to/chrome`). The first build draws all 683 and takes about 4 to 5 minutes; after that they are kept in `.cache/share` and only changed hymns are redrawn. To skip them for a quick local build: `NO_SHARE_IMAGES=1 node src/build.js`.
 
 ## Making an update (developer)
 

@@ -22,6 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Restore share images
+        uses: actions/cache@v4
+        with:
+          path: .cache/share
+          key: share-${{ hashFiles('data/hymns.json', 'src/share-images.js') }}
+          restore-keys: share-
       - run: node src/build.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
