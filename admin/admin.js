@@ -29,6 +29,7 @@
     review: {},            // n -> [issues] as published
     sections: [],
     draft: { hymns: {}, checked: {}, base: null },  // unpublished edits
+    tree: {}, version: null, page: null,
     view: 'list', filter: 'review', q: '', current: null, tab: 'edit'
   };
   function loadDraft() { try { var d = JSON.parse(ls.get('draft') || 'null'); if (d && d.hymns) S.draft = d; } catch (e) { /* ignore */ } }
@@ -93,16 +94,16 @@
         return gh('GET', '/git/trees/' + c.tree.sha + '?recursive=1');
       }).then(function (tree) {
         var map = {}; tree.tree.forEach(function (t) { if (t.type === 'blob') map[t.path] = t.sha; });
-        if (!map[FILES.hymns]) { var e = new Error('no-data'); e.code = 'nodata'; throw e; }
-        return Promise.all([readFile(map, FILES.hymns), readFile(map, FILES.review), readFile(map, FILES.sections)]).then(function (r) {
-          return { head: head, hymns: JSON.parse(r[0]).hymns, review: r[1] ? JSON.parse(r[1]).hymns || {} : {}, sections: r[2] ? JSON.parse(r[2]) : [] };
+        return Promise.all([readFile(map, FILES.hymns), readFile(map, FILES.review), readFile(map, FILES.sections), readFile(map, 'site-version.json')]).then(function (r) {
+          var ver = { version: '0.0.0', installed: [] }; try { if (r[3]) ver = JSON.parse(r[3]); } catch (e) { /* keep default */ }
+          return { head: head, tree: map, version: ver, hymns: r[0] ? JSON.parse(r[0]).hymns : null, review: r[1] ? JSON.parse(r[1]).hymns || {} : {}, sections: r[2] ? JSON.parse(r[2]) : [] };
         });
       });
     });
   }
   function applyLoaded(d) {
-    S.head = d.head;
-    S.hymns = d.hymns.slice().sort(function (a, b) { return a.number - b.number; });
+    S.head = d.head; S.tree = d.tree; S.version = d.version;
+    S.hymns = (d.hymns || []).slice().sort(function (a, b) { return a.number - b.number; });
     S.orig = {}; S.hymns.forEach(function (h) { S.orig[h.number] = canon(h); });
     S.review = d.review; S.sections = d.sections;
     // Drop draft entries that now match what is published.
@@ -181,62 +182,170 @@
       if (!repo.permissions || !repo.permissions.push) { var e = new Error('This key can read the repository but not change it. Give it Contents: Read and write.'); throw e; }
       if (fresh) ls.set('token', S.token);
       busy(true, 'Loading the hymns…');
-      return loadRepo().then(function (d) { loadDraft(); applyLoaded(d); busy(false); render(); });
+      return gh('GET', '/git/ref/heads/' + encodeURIComponent(S.repo.branch)).catch(function (e) {
+        if (e.status !== 409 && e.status !== 404) throw e;
+        busy(true, 'Starting the empty repository…');
+        return gh('PUT', '/contents/site-version.json', { message: 'Start repository', content: textToB64(JSON.stringify({ version: '0.0.0', installed: [] }, null, 2) + '\n'), branch: S.repo.branch });
+      }).then(loadRepo).then(function (d) { loadDraft(); applyLoaded(d); busy(false); if (!d.hymns) viewUpdates(); else render(); });
     }).catch(function (e) {
       busy(false);
-      if (e.status === 409 || e.status === 404 && /ref/i.test(e.message) || e.code === 'nodata' || /Git Repository is empty/i.test(e.message)) { if (fresh) ls.set('token', S.token); return viewInstall(e.code === 'nodata' ? 'nodata' : 'empty'); }
       if (e.status === 401) { ls.del('token'); S.token = null; }
       viewConnect(friendly(e));
     });
   }
 
-  /* ── Install / update site files from a folder ──────── */
-  var TEXT_EXT = /\.(js|css|html?|json|md|ya?ml|txt|svg|xml|webmanifest|bat|command|sh)$|(^|\/)(CNAME|\.gitignore|\.nojekyll|LICENSE)$/i;
-  function viewInstall(why) {
-    var empty = why === 'empty';
-    app.innerHTML = '<div class="connect"><div class="connect-card connect-card--wide">' + LOGO +
-      '<h1>' + (why === 'update' ? 'Update site files' : 'Install the hymns site') + '</h1>' +
-      (why === 'update' ? '<p class="muted">Choose the unzipped folder of a newer release. Every file in it is committed in one go.</p>'
-        : '<p class="muted">' + (empty ? 'The repository <b>' + esc(S.repo.owner + '/' + S.repo.repo) + '</b> is empty.' : 'The repository has no hymn data yet.') + ' Choose the unzipped <b>hymns-of-grace</b> folder and the console will put every file in it.</p>') +
-      '<ol class="steps"><li>Unzip <code>hymns-of-grace.zip</code> on this computer.</li><li>Click <b>Choose folder</b> and pick the <code>hymns-of-grace</code> folder (the one with <code>admin</code>, <code>data</code> and <code>src</code> inside).</li><li>Click <b>Install</b>. This needs a key with <b>Workflows: Read and write</b> too, because it adds the deploy workflow.</li></ol>' +
-      '<label class="filepick"><input type="file" id="dir" webkitdirectory directory multiple><span class="btn btn--navy">Choose folder</span><span id="dirinfo" class="muted">No folder chosen</span></label>' +
-      (why === 'update' ? '<label class="check"><input type="checkbox" id="keepdata" checked> Keep the hymns as they are now (skip the <code>data</code> folder)</label>' : '') +
-      '<div class="row"><button class="btn btn--red" id="go" disabled>Install</button>' + (why === 'update' ? '<button class="btn btn--ghost" id="back">Back</button>' : '<button class="btn btn--ghost" id="out">Use another key</button>') + '</div></div></div>';
-    var picked = [];
-    $('#dir').addEventListener('change', function (e) {
-      picked = Array.prototype.slice.call(e.target.files).map(function (f) {
-        var p = (f.webkitRelativePath || f.name).split('/'); p.shift(); return { file: f, path: p.join('/') };
-      }).filter(function (x) { return x.path && !/(^|\/)(\.git|_site|node_modules)\//.test(x.path) && !/(^|\/)(\.DS_Store|Thumbs\.db)$/.test(x.path); });
-      var ok = picked.some(function (x) { return x.path === 'src/build.js'; }) && picked.some(function (x) { return x.path === FILES.hymns; });
-      $('#dirinfo').textContent = picked.length + ' files' + (ok ? '' : ': this does not look like the hymns-of-grace folder');
-      $('#go').disabled = !ok;
+  /* ── Updates: install code changes from a .gbmh file ── */
+  var FORMAT = 'gbm-hymns-update';
+  var CONTENT_FILES = [FILES.hymns, FILES.review];   // owned by the console user, never overwritten by default
+  function bytesOf(f) {
+    if (f.encoding === 'base64') { var bin = atob(f.content), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+    return new TextEncoder().encode(f.content);
+  }
+  function blobSha(bytes) {            // same as `git hash-object`
+    var head = new TextEncoder().encode('blob ' + bytes.length + '\0');
+    var all = new Uint8Array(head.length + bytes.length); all.set(head); all.set(bytes, head.length);
+    return crypto.subtle.digest('SHA-1', all).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     });
-    if ($('#back')) $('#back').addEventListener('click', render);
-    if ($('#out')) $('#out').addEventListener('click', disconnect);
-    $('#go').addEventListener('click', function () {
-      var keep = $('#keepdata') && $('#keepdata').checked;
-      var list = picked.filter(function (x) { return !(keep && x.path.indexOf('data/') === 0); });
-      busy(true, 'Reading ' + list.length + ' files…');
-      Promise.all(list.map(function (x) {
-        return x.file.arrayBuffer().then(function (buf) {
-          var exec = /\.(sh|command)$/.test(x.path) ? '100755' : '100644';
-          if (TEXT_EXT.test(x.path)) return { path: x.path, content: new TextDecoder('utf-8').decode(buf), mode: exec };
-          return { path: x.path, base64: bufToB64(buf), mode: exec };
-        });
-      })).then(function (files) {
-        var first = empty ? (busy(true, 'Starting the repository…'), gh('PUT', '/contents/.hog-init', { message: 'Start repository', content: textToB64('init\n'), branch: S.repo.branch })) : Promise.resolve();
-        return first.then(function () {
-          busy(true, 'Uploading ' + files.length + ' files… this can take a minute.');
-          return commitFiles(files, why === 'update' ? 'Update site files' : 'Install Hymns of Grace site', empty ? ['.hog-init'] : []);
-        });
-      }).then(function () {
-        busy(false);
-        app.innerHTML = '<div class="connect"><div class="connect-card connect-card--wide">' + LOGO + '<h1>Done</h1><p>The files are in <b>' + esc(S.repo.owner + '/' + S.repo.repo) + '</b>.</p>' +
-          (why === 'update' ? '' : '<ol class="steps"><li>On GitHub open the repository → <b>Settings → Pages</b> → Source: <b>GitHub Actions</b>.</li><li>Open the <b>Actions</b> tab and wait for the green tick (about two minutes). If the first run started before Pages was on, click <b>Re-run all jobs</b>.</li><li>Then follow the custom domain steps in <code>docs/SETUP.md</code>.</li></ol>') +
-          '<div class="row"><a class="btn btn--navy" href="https://github.com/' + esc(S.repo.owner + '/' + S.repo.repo) + '/actions" target="_blank" rel="noopener">Open Actions</a><button class="btn btn--red" id="cont">Continue to the console</button></div></div></div>';
-        $('#cont').addEventListener('click', function () { connect(false); });
-      }).catch(function (e) { busy(false); toast(friendly(e), 'bad'); });
+  }
+  function cmpVer(a, b) {
+    a = String(a || '0').split('.').map(Number); b = String(b || '0').split('.').map(Number);
+    for (var i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+    return 0;
+  }
+  function md(s) {
+    var out = [], list = false;
+    String(s || '').split(/\n/).forEach(function (line) {
+      var t = esc(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
+      if (/^\s*[-*] /.test(line)) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + t.replace(/^\s*[-*] /, '') + '</li>'); return; }
+      if (list) { out.push('</ul>'); list = false; }
+      if (/^#{1,3} /.test(line)) out.push('<h4>' + t.replace(/^#+ /, '') + '</h4>');
+      else if (line.trim()) out.push('<p>' + t + '</p>');
     });
+    if (list) out.push('</ul>');
+    return out.join('');
+  }
+  var STATUS = {
+    'new': ['New', true], same: ['Already up to date', false], update: ['Update', true],
+    conflict: ['You changed this since (kept unless you tick it)', false], content: ['Your hymns (kept unless you tick it)', false],
+    remove: ['Remove', true]
+  };
+  var U = null; // the update file being looked at
+
+  function analyse(pkg) {
+    var paths = Object.keys(pkg.files);
+    return Promise.all(paths.map(function (p) {
+      var f = pkg.files[p];
+      return blobSha(bytesOf(f)).then(function (sha) {
+        var cur = S.tree[p];
+        var st = cur === undefined ? 'new' : cur === sha ? 'same' : (f.base && cur !== f.base ? 'conflict' : 'update');
+        if (st === 'update' && CONTENT_FILES.indexOf(p) >= 0 && !f.base) st = 'content';
+        return { path: p, status: st, pick: STATUS[st][1] };
+      });
+    })).then(function (rows) {
+      (pkg.delete || []).forEach(function (p) { if (S.tree[p] !== undefined) rows.push({ path: p, status: 'remove', pick: true }); });
+      rows.sort(function (a, b) { return a.path < b.path ? -1 : 1; });
+      return rows;
+    });
+  }
+
+  function updatesHtml() {
+    var v = S.version || { version: '0.0.0', installed: [] };
+    var none = cmpVer(v.version, '0.0.0') === 0;
+    var drafts = changes().count;
+    var h = '<div class="upd"><h1>Updates</h1>' +
+      '<p class="muted">' + (none ? 'Nothing installed yet. Choose the install file (<code>hymns-of-grace-install-1.0.0.gbmh</code>) to put the whole site in place.' : 'Installed version <b>' + esc(v.version) + '</b>.') + '</p>' +
+      (drafts ? '<p class="alert alert--bad">You have ' + drafts + ' unpublished change' + (drafts > 1 ? 's' : '') + '. Publish or discard them before installing an update.</p>' : '') +
+      '<label class="filepick"><input type="file" id="ufile" accept=".gbmh,.json"' + (drafts ? ' disabled' : '') + '><span class="btn btn--navy">' + (none ? 'Choose the install file…' : 'Open an update file…') + '</span><span id="uname" class="muted"></span></label>' +
+      '<div id="upkg"></div>';
+    if (v.installed && v.installed.length) {
+      h += '<h2>History</h2><ul class="hist">' + v.installed.slice().reverse().map(function (i) {
+        return '<li><b>' + esc(i.version) + '</b> ' + esc(i.title || '') + '<small>' + esc(new Date(i.installedAt).toLocaleString()) + ' · ' + (i.files || 0) + ' file' + (i.files === 1 ? '' : 's') + '</small></li>';
+      }).join('') + '</ul>';
+    }
+    if (S.hymns.length) h += '<h2>A copy of the hymns</h2><p class="muted">If the developer asks for the live hymns (to prepare a content update or look into a problem), send them this file. It includes unpublished edits.</p><button class="btn btn--ghost" id="ucopy">Download a copy of the content</button>';
+    return h + '</div>';
+  }
+  function bindUpdates(root) {
+    var inp = $('#ufile', root);
+    if (inp) inp.addEventListener('change', function () {
+      var file = inp.files[0]; if (!file) return;
+      $('#uname', root).textContent = file.name;
+      file.text().then(function (t) {
+        var pkg; try { pkg = JSON.parse(t); } catch (e) { throw new Error('This is not an update file (it is not valid JSON).'); }
+        if (!pkg || pkg.format !== FORMAT || !pkg.files || typeof pkg.files !== 'object') throw new Error('This is not a Hymns of Grace update file' + (pkg && pkg.format ? ' (it is a “' + pkg.format + '” file, for another site)' : '') + '.');
+        busy(true, 'Checking ' + Object.keys(pkg.files).length + ' files…');
+        return analyse(pkg).then(function (rows) { busy(false); U = { pkg: pkg, rows: rows }; showPkg(root); });
+      }).catch(function (e) { busy(false); $('#upkg', root).innerHTML = '<p class="alert alert--bad">' + esc(e.message) + '</p>'; });
+    });
+    var cp = $('#ucopy', root);
+    if (cp) cp.addEventListener('click', function () {
+      var byN = {}; S.hymns.forEach(function (h) { byN[h.number] = hymn(h.number); });
+      var review = JSON.parse(JSON.stringify(S.review)); Object.keys(S.draft.checked).forEach(function (n) { if (S.draft.checked[n]) delete review[n]; });
+      var files = {};
+      files[FILES.hymns] = JSON.stringify({ hymns: S.hymns.map(function (h) { return byN[h.number]; }) }, null, 2) + '\n';
+      files[FILES.review] = JSON.stringify({ _about: 'Hymns flagged for proofreading. The console removes a hymn from this list when it is marked as checked.', hymns: review }, null, 2) + '\n';
+      var pkg = { format: 'gbm-hymns-backup', created: new Date().toISOString(), version: (S.version || {}).version || '0.0.0', files: files, media: [] };
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pkg)], { type: 'application/json' }));
+      a.download = 'hymns-content-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    });
+  }
+  function showPkg(root) {
+    var pkg = U.pkg, v = S.version || { version: '0.0.0' };
+    var installed = cmpVer(v.version, '0.0.0') > 0;
+    var older = installed && !pkg.full && cmpVer(pkg.version, v.version) <= 0;
+    var needs = pkg.requires && cmpVer(v.version, pkg.requires) < 0 && !pkg.full;
+    var box = $('#upkg', root);
+    box.innerHTML = '<div class="upkg"><div class="upkg-head"><span class="ver">' + esc(pkg.version) + '</span><div><b>' + esc(pkg.title || 'Update') + '</b><small>' + (pkg.full ? 'Whole site · ' : '') + 'made ' + esc(pkg.created ? new Date(pkg.created).toLocaleString() : '') + '</small></div></div>' +
+      (pkg.notes ? '<div class="notes">' + md(pkg.notes) + '</div>' : '') +
+      (needs ? '<p class="alert alert--bad">This update needs version ' + esc(pkg.requires) + ' or later first. Install the updates in between, in order.</p>' : '') +
+      (older ? '<p class="alert alert--warn">This is not newer than what is installed (' + esc(v.version) + '). You may already have it. Installing again is safe and can repair files.</p>' : '') +
+      '<ul class="ufiles">' + U.rows.map(function (r, i) {
+        return '<li class="st-' + r.status + '"><label><input type="checkbox" data-ui="' + i + '"' + (r.pick ? ' checked' : '') + (r.status === 'same' ? ' disabled' : '') + '><code>' + esc(r.path) + '</code><span class="ust">' + STATUS[r.status][0] + '</span></label></li>';
+      }).join('') + '</ul>' +
+      '<div class="row"><button class="btn btn--red" id="ugo"' + (needs ? ' disabled' : '') + '>Install</button><span class="muted" id="ucount"></span></div></div>';
+    function count() { var n = U.rows.filter(function (r) { return r.pick; }).length; $('#ucount', box).textContent = n + ' file' + (n === 1 ? '' : 's') + ' will change'; }
+    count();
+    $$('[data-ui]', box).forEach(function (c) { c.addEventListener('change', function () { U.rows[+c.dataset.ui].pick = c.checked; count(); }); });
+    $('#ugo', box).addEventListener('click', install);
+  }
+  function install() {
+    var pkg = U.pkg, picked = U.rows.filter(function (r) { return r.pick; });
+    var v = S.version || { version: '0.0.0', installed: [] };
+    var nv = { version: cmpVer(pkg.version, v.version) > 0 ? pkg.version : v.version, installed: (v.installed || []).concat([{ version: pkg.version, title: pkg.title || '', installedAt: new Date().toISOString(), files: picked.length }]) };
+    var files = picked.filter(function (r) { return r.status !== 'remove'; }).map(function (r) {
+      var f = pkg.files[r.path];
+      return f.encoding === 'base64' ? { path: r.path, base64: f.content, mode: f.mode } : { path: r.path, content: f.content, mode: f.mode };
+    });
+    files.push({ path: 'site-version.json', content: JSON.stringify(nv, null, 2) + '\n' });
+    var dels = picked.filter(function (r) { return r.status === 'remove'; }).map(function (r) { return r.path; });
+    busy(true, 'Installing ' + pkg.version + ' (' + picked.length + ' files)…');
+    commitFiles(files, 'Install update ' + pkg.version + ': ' + (pkg.title || ''), dels).then(function () {
+      U = null;
+      return loadRepo();
+    }).then(function (d) {
+      loadDraft(); applyLoaded(d); busy(false);
+      var root = S.hymns.length && $('#main') ? $('#main') : app;
+      var body = '<div class="upd"><h1>Installed ' + esc(nv.version) + '</h1><p>The change is on GitHub. The site rebuilds now.</p><ol class="steps">' +
+        (nv.installed.length === 1 ? '<li>On GitHub open the repository → <b>Settings → Pages</b> → Source: <b>GitHub Actions</b> (if not done yet).</li>' : '') +
+        '<li>Open <b>Actions</b> and wait for the green tick (about two minutes). If a run failed, open it and click <b>Re-run all jobs</b>.</li>' +
+        '<li>Then refresh this page with <b>Ctrl+Shift+R</b> (Mac: <b>Cmd+Shift+R</b>) so the console updates itself too.</li></ol>' +
+        '<div class="row"><a class="btn btn--navy" href="https://github.com/' + esc(S.repo.owner + '/' + S.repo.repo) + '/actions" target="_blank" rel="noopener">Open Actions</a><button class="btn btn--red" id="udone">' + (S.hymns.length ? 'Back to the hymns' : 'Done') + '</button></div></div>';
+      if (S.hymns.length) { S.page = null; render(); $('#main').innerHTML = body; } else { app.innerHTML = '<div class="connect"><div class="connect-card connect-card--wide">' + LOGO + body + '</div></div>'; }
+      $('#udone').addEventListener('click', function () { if (S.hymns.length) render(); else viewUpdates(); });
+      void root;
+    }).catch(function (e) {
+      busy(false);
+      var msg = /workflow/i.test(e.message) ? 'GitHub refused because this update changes the build workflow and the key lacks permission. Edit the key on GitHub and set Workflows: Read and write, then try again.' : friendly(e);
+      toast('Not installed: ' + msg, 'bad');
+    });
+  }
+  function viewUpdates() {
+    if (S.hymns.length) { S.page = 'updates'; S.current = null; render(); return; }
+    app.innerHTML = '<div class="connect"><div class="connect-card connect-card--wide">' + LOGO + updatesHtml() +
+      '<div class="row"><button class="btn btn--ghost" id="out">Use another key</button></div></div></div>';
+    bindUpdates(app);
+    $('#out').addEventListener('click', disconnect);
   }
 
   /* ── Main layout ─────────────────────────────────────── */
@@ -249,11 +358,11 @@
       '<details class="menu"><summary aria-label="Menu">⋯</summary><div class="menu-list">' +
       '<a href="' + esc(CFG.siteUrl) + '/" target="_blank" rel="noopener">Open the site</a>' +
       '<a href="https://github.com/' + esc(S.repo.owner + '/' + S.repo.repo) + '/actions" target="_blank" rel="noopener">Build status (Actions)</a>' +
-      '<button id="reload">Reload from GitHub</button><button id="backup">Download hymns.json</button><button id="upd">Update site files…</button>' +
+      '<button id="upd">Updates' + (S.version && S.version.version !== '0.0.0' ? ' <small>(' + esc(S.version.version) + ')</small>' : '') + '</button><button id="reload">Reload from GitHub</button><button id="backup">Download hymns.json</button>' +
       (ch.count ? '<button id="discard" class="danger">Discard all unpublished changes</button>' : '') +
       '<button id="out">Disconnect this browser</button></div></details></div></header>' +
       '<div class="shell' + (S.current ? ' has-current' : '') + '"><aside class="side" id="side"></aside><main class="main" id="main"></main></div>';
-    $('#home').addEventListener('click', function (e) { e.preventDefault(); S.current = null; render(); });
+    $('#home').addEventListener('click', function (e) { e.preventDefault(); S.current = null; S.page = null; render(); });
     $('#pub').addEventListener('click', publishDialog);
     $('#reload').addEventListener('click', function () { busy(true, 'Reloading…'); loadRepo().then(function (d) { applyLoaded(d); busy(false); render(); toast('Up to date with GitHub.'); }).catch(function (e) { busy(false); toast(friendly(e), 'bad'); }); });
     $('#backup').addEventListener('click', function () {
@@ -261,7 +370,7 @@
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ hymns: all }, null, 2) + '\n'], { type: 'application/json' }));
       a.download = 'hymns-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
     });
-    $('#upd').addEventListener('click', function () { viewInstall('update'); });
+    $('#upd').addEventListener('click', viewUpdates);
     if ($('#discard')) $('#discard').addEventListener('click', function () {
       if (!confirm('Throw away every unpublished change on this computer?')) return;
       S.draft = { hymns: {}, checked: {}, base: S.head }; saveDraft(); render();
@@ -298,10 +407,11 @@
     }).join('') + (list.length > 300 ? '<li class="more">Type to narrow ' + list.length + ' hymns…</li>' : '') + (!list.length ? '<li class="more">' + (S.filter === 'review' ? 'Nothing left to proofread. 🎉' : S.filter === 'edited' ? 'No unpublished edits.' : 'No hymn matches.') + '</li>' : '');
     $$('a[data-n]', ul).forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); open(+a.dataset.n); }); });
   }
-  function open(n) { S.current = n; S.tab = 'edit'; location.hash = n; render(); window.scrollTo(0, 0); }
+  function open(n) { S.page = null; S.current = n; S.tab = 'edit'; location.hash = n; render(); window.scrollTo(0, 0); }
 
   function renderMain() {
     var main = $('#main');
+    if (S.page === 'updates' && !S.current) { main.innerHTML = updatesHtml(); return bindUpdates(main); }
     if (!S.current) return dashboard(main);
     editor(main, S.current);
   }

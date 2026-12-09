@@ -3,6 +3,7 @@
 The Grace Bible Mission hymn book, Hymns of Grace: 683 hymns in Yorùbá and English, at **https://hymns.gbmfamily.org**, with a free JSON API for other church sites and a console at `/admin/` for corrections.
 
 - First-time setup: [`docs/SETUP.md`](docs/SETUP.md)
+- Installing updates (owner): [`docs/UPDATES.md`](docs/UPDATES.md)
 - API for other sites: [`docs/API.md`](docs/API.md)
 
 ## What's in the site
@@ -30,7 +31,9 @@ hymns-of-grace/
 │  ├─ core/render.js              Shared code: runs in the build, the site and the console preview
 │  ├─ sw.js                       Offline support
 │  └─ assets/                     CSS, JS, logo and icons
-└─ docs/                          SETUP.md, API.md
+├─ tools/make-update.js           Makes .gbmh update files from git (developer side)
+├─ site-version.json              Installed version and history (written by the console; not in this source)
+└─ docs/                          SETUP.md, UPDATES.md, API.md
 ```
 
 ## Build on your own computer (optional)
@@ -43,6 +46,21 @@ cd _site && python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000.
+
+## Making an update (developer)
+
+Nobody pushes to the live repository. Every change ships as an update file that Joshua installs from the console.
+
+1. Get the latest source: unzip `hymns-of-grace-<latest>.zip` from the project files. It includes the git history and the `v<latest>` tag. If a copy ever lacks history: `git init`, commit everything, `git tag v<latest>`.
+2. Make and test the change, run `node src/build.js` and look at `_site/`, then `git commit`.
+3. `node tools/make-update.js --since v1.0.0 --version 1.0.1 --title "Short title the owner understands" --notes notes.md`
+   - `--requires` defaults to the `--since` version, so updates install in order.
+   - The hymns (`data/hymns.json`, `data/review.json`) are left out unless you pass `--with-content`. They belong to the console. For a content change, ask Joshua for **Updates → Download a copy of the content** first and build on that copy.
+   - Patch for fixes (1.0.1), minor for features (1.1.0).
+4. `git tag v1.0.1` straight away, and refresh the source zip in the project files (with `.git`), so the next update has the right base.
+5. Send `dist/hymns-of-grace-1.0.1.gbmh` with the notes.
+
+Format: one JSON object, `format: "gbm-hymns-update"`, extension `.gbmh`, so it can never be confused with GBMSF (`.gbmsf`) or gbmfamily.org (`.gbm`) files. The console installs the ticked files plus `site-version.json` as one commit, and marks a file **You changed this since** when the repository's copy differs from the `base` blob the update was made from.
 
 ## How edits are saved
 

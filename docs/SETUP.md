@@ -25,13 +25,15 @@ This is a different key from the GBMSF console's. Each key opens one repository 
 
 ## 4. Put the site into the repository
 
-1. Unzip `hymns-of-grace.zip`.
-2. Open the `hymns-of-grace/admin/index.html` file in Chrome or Edge on a computer (double-click it).
-3. Paste the key → **Connect**. The console sees the empty repository and offers **Install the hymns site**.
-4. **Choose folder** → pick the unzipped `hymns-of-grace` folder → **Install**. About a minute.
+You need two files: `hymns-of-grace-1.0.0.zip` (the site's source) and `hymns-of-grace-install-1.0.0.gbmh` (the install file).
+
+1. Unzip `hymns-of-grace-1.0.0.zip`.
+2. Open the `hymns-of-grace/admin/index.html` file in Chrome or Edge on a computer (double-click it). This is a local copy of the console, used only this once, before the site exists.
+3. Paste the key → **Connect**. The console sees the empty repository, starts it, and opens **Updates**.
+4. **Choose the install file…** → pick `hymns-of-grace-install-1.0.0.gbmh`. Every file shows **New** → **Install**. About a minute.
 5. Open the repository's **Actions** tab and wait for the green tick (about 2 minutes). If that first run failed because Pages wasn't on yet, open it and click **Re-run all jobs**.
 
-(Alternative, if you prefer: push the folder with GitHub Desktop or `git`. Everything in the folder goes in, including the hidden `.github` folder.)
+From then on, use the hosted console at hymns.gbmfamily.org/admin/.
 
 ## 5. Custom domain and DNS
 
@@ -55,7 +57,7 @@ Until the custom domain is set, the `gbmfamily.github.io/hymns-of-grace/` addres
 - Edits are kept in that browser until you publish, so you can stop and come back.
 - **Disconnect** (menu ⋯) removes the key from that browser.
 - Site settings (church links, address, social links, copyright line) are in `data/site.json`. Edit it on github.com (pencil icon); the site rebuilds by itself.
-- Newer versions of the site come as a new zip: menu ⋯ → **Update site files…** → choose the folder. Your hymn edits are kept.
+- Code changes come as small update files (`.gbmh`). Install them from menu ⋯ → **Updates**: see `docs/UPDATES.md`. Updates never touch the hymns unless they say so and you tick them.
 
 ## 7. Search engines
 
