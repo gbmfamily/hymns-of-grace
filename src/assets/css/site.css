@@ -527,3 +527,15 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); text-transform: uppercase; }
 }
 @media (max-width: 900px) { .subbar-links a span { display: none; } .subbar-links a { padding: 8px; } }
 @media (max-width: 380px) { .nav-container { padding-left: 14px; padding-right: 14px; } .nav-brand { gap: 8px; min-width: 0; } .nav-brand img { width: 36px; height: 36px; } .nav-brand span { font-size: .92rem; white-space: nowrap; } }
+
+/* Both languages at the same size and colour (1.2.1): two people can follow on one device.
+   The language setting only decides which one comes first. */
+:root[data-lang="both"] .st-yo, :root[data-lang="both"] .st-en,
+:root[data-lead][data-lang="both"] .st-yo, :root[data-lead][data-lang="both"] .st-en { font-size: 1em; color: var(--text); }
+.service[data-lang="both"] .sv-text .sv-yo, .service[data-lang="both"] .sv-text .sv-en,
+:root[data-lead] .service[data-lang="both"] .sv-text .sv-yo, :root[data-lead] .service[data-lang="both"] .sv-text .sv-en { color: #fff; font-size: 1em; }
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  .service[data-lang="both"] .sv-text .sv-en { border-top: 1px solid rgba(255,255,255,.18); padding-top: 3vh; }
+  :root[data-lead="en"] .service[data-lang="both"] .sv-text .sv-en { border-top: 0; padding-top: 0; }
+  :root[data-lead="en"] .service[data-lang="both"] .sv-text .sv-yo { border-top: 1px solid rgba(255,255,255,.18); padding-top: 3vh; }
+}

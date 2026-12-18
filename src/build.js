@@ -240,7 +240,7 @@ ${footer()}
 <div class="settings" data-settings hidden role="dialog" aria-modal="true" aria-labelledby="set-h">
   <div class="settings-card">
     <h2 id="set-h">Your language</h2>
-    <p>Which language do you sing in most? It comes first everywhere. The other language still shows beside it.</p>
+    <p>Which language do you sing in most? It comes first everywhere. When both languages show, they are the same size, so two people can follow on one screen.</p>
     <div class="seg seg--big" role="group" aria-label="Lead language"><button type="button" data-lead="yo" lang="yo">Yorùbá</button><button type="button" data-lead="en">English</button></div>
     <label class="set-check"><input type="checkbox" data-lead-only> Show only my language at first (you can still switch on any hymn)</label>
     <button type="button" class="btn btn-primary" data-settings-close>Done</button>
