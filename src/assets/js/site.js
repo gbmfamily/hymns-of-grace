@@ -322,48 +322,159 @@
   var you = $('.app-card[data-os="' + (isIOS ? 'ios' : isAndroid ? 'android' : 'desktop') + '"]');
   if (you) { you.classList.add('is-you'); you.parentNode.insertBefore(you, you.parentNode.firstChild); }
   if (standalone) { $$('[data-installed]').forEach(function (e) { e.hidden = false; }); $$('[data-install]').forEach(function (e) { e.hidden = true; }); }
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferred = e;
-    $$('[data-install-btn]').forEach(function (b) { b.hidden = false; });
-  });
+  /* The Install button is always shown (not only when the browser offers its own prompt). Browsers often hold the
+     prompt back: after "Not now" once, in a link opened inside WhatsApp, Facebook or another app, or in browsers
+     that never offer it. Then the button explains the steps for this exact browser instead of doing nothing. */
+  var inApp = /; wv\)|FBAN|FBAV|Instagram|Line\/|Twitter|MicroMessenger|GSA\//.test(ua);
+  var samsung = /SamsungBrowser/.test(ua), firefox = /Firefox|FxiOS/.test(ua), edge = /Edg\//.test(ua), opera = /OPR\/|Opera/.test(ua);
+  var macSafari = !isIOS && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
+  function howTo() {
+    if (isIOS) return /CriOS|FxiOS|EdgiOS/.test(ua) || inApp
+      ? 'Tap the <b>Share</b> button ⬆︎, then <b>Add to Home Screen</b>, then <b>Add</b>. If you don’t see it, open <b>hymns.gbmfamily.org</b> in <b>Safari</b> and do it there.'
+      : 'Tap the <b>Share</b> button ⬆︎ at the bottom of Safari, scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>.';
+    if (inApp) return 'This page is open inside another app, which can’t install apps. Tap the menu <b>⋮</b> and choose <b>Open in Chrome</b> (or <b>Open in browser</b>), then tap <b>Install the app</b> again there.';
+    if (isAndroid && samsung) return 'Tap the menu <b>≡</b> at the bottom, then <b>Add page to</b> → <b>Home screen</b>.';
+    if (isAndroid && firefox) return 'Tap the menu <b>⋮</b>, then <b>Add app to Home screen</b> (or <b>Install</b>).';
+    if (isAndroid) return 'Tap the menu <b>⋮</b> at the top right, then <b>Install and create shortcut</b> (older Chrome: <b>Add to Home screen</b> or <b>Install app</b>), then <b>Install</b>. It sits just above <b>Desktop site</b>. If it is missing, the app is probably already on this phone, look for the <b>Hymns</b> icon with your apps. If you opened this link from WhatsApp or another app, first tap <b>⋮</b> → <b>Open in Chrome</b>.';
+    if (macSafari) return 'In Safari, open the <b>File</b> menu and choose <b>Add to Dock</b>.';
+    if (firefox) return 'Firefox on a computer can’t install web apps. Open <b>hymns.gbmfamily.org</b> in <b>Chrome</b> or <b>Edge</b> and press <b>Install the app</b> there.';
+    if (edge) return 'Click the <b>App available</b> icon at the right of the address bar, or the menu <b>…</b> → <b>Apps</b> → <b>Install this site as an app</b>. If it is already installed, it is in your Start menu or Applications.';
+    if (opera) return 'Click the install icon in the address bar if you see one. Otherwise open the site in <b>Chrome</b> or <b>Edge</b> to install it.';
+    return 'Click the install icon (a screen with a down arrow) at the right of the address bar, or the menu <b>⋮</b> → <b>Cast, save and share</b> → <b>Install page as app</b>. If it is already installed, open it from your apps.';
+  }
+  function installed() {
+    $$('[data-installed]').forEach(function (e) { e.hidden = false; });
+    $$('[data-install-btn]').forEach(function (b) { b.hidden = true; });
+    $$('[data-install-help]').forEach(function (h) { h.hidden = true; });
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+  if (!standalone) $$('[data-install-btn]').forEach(function (b) { b.hidden = false; });
   $$('[data-install-btn]').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (!deferred) return;
-      deferred.prompt();
-      deferred.userChoice.then(function () { deferred = null; b.hidden = true; });
+      var help = $('[data-install-help]');
+      if (deferred) {
+        var d = deferred; deferred = null;
+        d.prompt();
+        d.userChoice.then(function (c) {
+          if (c && c.outcome === 'accepted') installed();
+          else if (help) { help.innerHTML = 'Install was cancelled. To try again: ' + howTo(); help.hidden = false; }
+        }).catch(function () {});
+        return;
+      }
+      if (help) { help.innerHTML = howTo(); help.hidden = false; help.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     });
   });
-  window.addEventListener('appinstalled', function () { $$('[data-installed]').forEach(function (e) { e.hidden = false; }); $$('[data-install-btn]').forEach(function (b) { b.hidden = true; }); });
+  window.addEventListener('appinstalled', installed);
+  // Chrome hides its install option (menu and prompt) once the app is on the phone. Say so, so nobody hunts for it.
+  if (!standalone && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (apps) {
+    if (!apps || !apps.length) return;
+    installed();
+    $$('[data-installed]').forEach(function (e) { e.textContent = '✓ The app is already installed on this device. Look for the Hymns icon with your apps.'; });
+  }).catch(function () {});
 
   var saveBtn = $('[data-save-all]');
   if (saveBtn) {
-    if (!('caches' in window)) { saveBtn.disabled = true; saveBtn.textContent = 'This browser cannot save for offline'; }
-    saveBtn.addEventListener('click', function () {
-      var prog = $('[data-save-progress]'), bar = $('[data-save-bar]'), txt = $('[data-save-text]');
-      saveBtn.disabled = true; prog.hidden = false; txt.textContent = 'Starting…';
-      index().then(function (list) {
-        var urls = ['/', '/hymns/', '/search/', '/offline-hymn/', '/api/index.json', '/api/sections.json', '/api/search.json']
-          .concat(list.map(function (h) { return '/api/hymns/' + h.number + '.json'; }));
-        var done = 0, failed = 0, total = urls.length;
-        return caches.open('hog-runtime').then(function (cache) {
-          var i = 0;
-          function worker() {
-            if (i >= urls.length) return Promise.resolve();
-            var u = urls[i++];
-            return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return cache.put(u, r); })
-              .catch(function () { failed++; })
-              .then(function () { done++; bar.style.width = Math.round(done / total * 100) + '%'; txt.textContent = 'Saved ' + done + ' of ' + total + '…'; return worker(); });
-          }
-          return Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function () {
-            store.set('savedAll', new Date().toISOString());
-            txt.textContent = failed ? 'Saved, but ' + failed + ' could not be fetched. Try again with a better connection.' : '✓ All ' + list.length + ' hymns are saved on this device. They open even without internet.';
-            saveBtn.disabled = false; saveBtn.textContent = 'Save again (refresh)';
+    /* Save every hymn for offline use. Phones on a slow or patchy connection used to stall here: ~690 separate
+       downloads with no time limit, so one stuck request (or the screen going off) left it hanging. Now it is one
+       download of /api/all.json, split into the per-hymn files on the device. If that fails it falls back to the
+       separate files, with a time limit on each, and a retry only fetches what is still missing. */
+    var TOTAL = +saveBtn.dataset.total || 683, BYTES = +saveBtn.dataset.bytes || 3e6;
+    var prog = $('[data-save-progress]'), bar = $('[data-save-bar]'), txt = $('[data-save-text]');
+    var show = function (pct, msg) { prog.hidden = false; bar.style.width = Math.max(0, Math.min(100, Math.round(pct))) + '%'; txt.textContent = msg; };
+    var hymnUrl = function (n) { return '/api/hymns/' + n + '.json'; };
+    var PAGES = ['/', '/hymns/', '/search/', '/offline-hymn/', '/api/index.json', '/api/sections.json', '/api/search.json'];
+    function getUrl(u, ms) {
+      var ctl = 'AbortController' in window ? new AbortController() : null;
+      var t = ctl ? setTimeout(function () { ctl.abort(); }, ms) : 0;
+      return fetch(u, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r; })
+        .finally(function () { clearTimeout(t); });
+    }
+    function savedCount(cache) {
+      return cache.keys().then(function (ks) { return ks.filter(function (k) { return /\/api\/hymns\/\d+\.json$/.test(new URL(k.url).pathname); }).length; });
+    }
+    // One file with every hymn, read with a progress bar, then written to the device hymn by hymn.
+    function viaBundle(cache) {
+      show(2, 'Downloading the hymns…');
+      return getUrl('/api/all.json', 180000).then(function (r) {
+        if (!r.body || !r.body.getReader || !window.TextDecoder) return r.json();
+        var rd = r.body.getReader(), dec = new TextDecoder(), got = 0, text = '';
+        return (function pump() {
+          return rd.read().then(function (c) {
+            if (c.done) { text += dec.decode(); return JSON.parse(text); }
+            got += c.value.length; text += dec.decode(c.value, { stream: true });
+            show(got / BYTES * 70, 'Downloading the hymns… ' + Math.min(99, Math.round(got / BYTES * 100)) + '%');
+            return pump();
           });
-        });
-      }).catch(function () { txt.textContent = 'Could not save right now. Check the connection and try again.'; saveBtn.disabled = false; });
+        })();
+      }).then(function (all) {
+        var list = all.hymns || [], i = 0;
+        if (!list.length) throw new Error('empty');
+        function batch() {
+          var part = list.slice(i, i + 40);
+          if (!part.length) return Promise.resolve(list.length);
+          return Promise.all(part.map(function (h) {
+            return cache.put(hymnUrl(h.number), new Response(JSON.stringify(h, null, 2) + '\n', { headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
+          })).then(function () { i += part.length; show(70 + i / list.length * 25, 'Saving on this device… ' + i + ' of ' + list.length); return batch(); });
+        }
+        return batch();
+      });
+    }
+    // Fallback: the separate files, four at a time, 25 s each, skipping hymns already saved.
+    function viaFiles(cache, list) {
+      return cache.keys().then(function (ks) {
+        var have = {}; ks.forEach(function (k) { have[new URL(k.url).pathname] = 1; });
+        var urls = list.map(function (h) { return hymnUrl(h.number); }).filter(function (u) { return !have[u]; });
+        var i = 0, done = 0, failed = 0, total = urls.length;
+        function worker() {
+          if (i >= urls.length) return Promise.resolve();
+          var u = urls[i++];
+          return getUrl(u, 25000).then(function (r) { return cache.put(u, r); }).catch(function () { failed++; })
+            .then(function () { done++; show(done / Math.max(1, total) * 95, 'Saving… ' + done + ' of ' + total); return worker(); });
+        }
+        return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return failed; });
+      });
+    }
+    function savePages(cache) {
+      return Promise.all(PAGES.map(function (u) { return getUrl(u, 60000).then(function (r) { return cache.put(u, r); }).catch(function () {}); }));
+    }
+    function finish(cache) {
+      return savedCount(cache).then(function (n) {
+        saveBtn.disabled = false;
+        if (n >= TOTAL) {
+          store.set('savedAll', new Date().toISOString());
+          show(100, '✓ All ' + TOTAL + ' hymns are saved on this device. They open even without internet.');
+          saveBtn.textContent = 'Save again (refresh)';
+        } else {
+          show(n / TOTAL * 100, n + ' of ' + TOTAL + ' hymns are saved. The connection dropped: tap the button to finish the rest.');
+          saveBtn.textContent = 'Finish saving';
+        }
+      });
+    }
+    if (!('caches' in window)) { saveBtn.disabled = true; saveBtn.textContent = 'This browser cannot save for offline'; }
+    else if (!window.isSecureContext) { saveBtn.disabled = true; saveBtn.textContent = 'Open hymns.gbmfamily.org (https) to save'; }
+    saveBtn.addEventListener('click', function () {
+      saveBtn.disabled = true;
+      // Ask the phone not to clear the saved hymns when space runs low (Chrome on Android grants this to installed apps).
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      caches.open('hog-runtime').then(function (cache) {
+        return viaBundle(cache)
+          .catch(function () { show(0, 'Trying another way…'); return index().then(function (list) { return viaFiles(cache, list); }); })
+          .then(function () { show(97, 'Saving the search and the hymn list…'); return savePages(cache); })
+          .then(function () { return finish(cache); });
+      }).catch(function () {
+        show(0, 'Could not save right now. Check the connection (or free some storage on the phone) and try again.');
+        saveBtn.disabled = false;
+      });
     });
-    var when = store.get('savedAll', null);
-    if (when) { saveBtn.textContent = 'Save again (refresh)'; var pr = $('[data-save-progress]'); pr.hidden = false; $('[data-save-bar]').style.width = '100%'; $('[data-save-text]').textContent = '✓ Saved on this device on ' + new Date(when).toLocaleDateString() + '.'; }
+    // On opening the page, say what is really on this device, not just that a save was started once.
+    if ('caches' in window) caches.open('hog-runtime').then(function (cache) {
+      return savedCount(cache).then(function (n) {
+        var when = store.get('savedAll', null);
+        if (n >= TOTAL) { saveBtn.textContent = 'Save again (refresh)'; show(100, '✓ All ' + TOTAL + ' hymns are saved on this device' + (when ? ' (since ' + new Date(when).toLocaleDateString() + ').' : '.')); }
+        else if (n > 0) { saveBtn.textContent = 'Finish saving'; show(n / TOTAL * 100, n + ' of ' + TOTAL + ' hymns are saved on this device. Tap to save the rest.'); }
+      });
+    }).catch(function () {});
   }
 
   /* ── Offline shell: a saved hymn that was never opened ── */

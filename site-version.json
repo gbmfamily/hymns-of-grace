@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "installed": [
     {
       "version": "1.0.0",
@@ -24,6 +24,12 @@
       "title": "Both languages the same size",
       "installedAt": "2026-12-18T11:34:12.568Z",
       "files": 2
+    },
+    {
+      "version": "1.2.2",
+      "title": "Install the app from any browser, and Save all works on phones",
+      "installedAt": "2026-12-18T11:36:03.078Z",
+      "files": 5
     }
   ]
 }

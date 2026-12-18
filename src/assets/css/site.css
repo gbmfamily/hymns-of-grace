@@ -478,6 +478,8 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); text-transform: uppercase; }
 /* App page */
 .app-cta { margin-top: 20px; }
 .app-done { color: #d6f0a6 !important; font-weight: 600; }
+.app-help { margin-top: 14px !important; max-width: 560px; padding: 14px 16px; border-radius: var(--radius-lg); background: rgba(255,255,255,.1); color: #fff; font-size: .98rem; line-height: 1.5; }
+.app-help b { color: #fff; }
 .app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 8px; }
 .app-card { background: var(--off-white); border-radius: var(--radius-lg); padding: 20px; border: 2px solid transparent; }
 .app-card.is-you { border-color: var(--passion-red); background: #fff; box-shadow: var(--shadow-md); }

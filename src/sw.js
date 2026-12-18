@@ -31,7 +31,8 @@ function fromCache(req) {
 
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.pathname.indexOf('/admin') === 0) return;
+  // The console is never cached. /api/all.json (every hymn, for "Save all") is split into the per-hymn files by the page, so keep no second copy.
+  if (req.method !== 'GET' || url.pathname.indexOf('/admin') === 0 || url.pathname === '/api/all.json') return;
   var same = url.origin === location.origin, fonts = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!same && !fonts) return;
   if (fonts || url.pathname.indexOf('/assets/') === 0) {

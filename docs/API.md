@@ -13,6 +13,7 @@ This document is the reference for the GBMSF site, gbmfamily.org and any other G
 | `https://hymns.gbmfamily.org/api/hymns/<n>.json` | One hymn, `n` = 1 to 683, with every stanza in both languages | 2 to 4 KB |
 | `https://hymns.gbmfamily.org/api/hymn-of-the-day.json` | The hymn of the day schedule set in the console, and the rule for days not set | small (grows by about 50 bytes per day set) |
 | `https://hymns.gbmfamily.org/api/search.json` | Plain lower-case words of every hymn, for full-text search | about 800 KB (about 290 KB gzipped) |
+| `https://hymns.gbmfamily.org/api/all.json` | Every hymn file in one: `{ updated, count, hymns: [...] }`, each entry exactly as in `hymns/<n>.json`. For saving the whole book offline in one download | about 1.5 MB (about 450 KB gzipped) |
 
 Human pages, for links:
 

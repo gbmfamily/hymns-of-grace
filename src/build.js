@@ -513,6 +513,7 @@ fetch('${BASE}/api/hymns/245.json')
 <tr><td><a href="/api/sections.json"><code>/api/sections.json</code></a></td><td>The ${sections.length} sections and their hymn ranges.</td></tr>
 <tr><td><a href="/api/hymns/1.json"><code>/api/hymns/&lt;n&gt;.json</code></a></td><td>One hymn, 1 to ${hymns.length}, with every stanza in Yorùbá and English.</td></tr>
 <tr><td><a href="/api/search.json"><code>/api/search.json</code></a></td><td>Plain-text words of every hymn, for full-text search.</td></tr>
+<tr><td><a href="/api/all.json"><code>/api/all.json</code></a></td><td>Every hymn file in one download (about 450 KB), for saving the whole book offline.</td></tr>
 </tbody></table>
 <p>Requests from any website are allowed (the server sends <code>Access-Control-Allow-Origin: *</code>). Please link back to the hymn's page, for example <code>${BASE}/hymns/245/</code>, and cache what you fetch.</p>
 <h2>Example</h2>
@@ -543,22 +544,25 @@ ${mail ? `<p><a class="btn btn-primary" href="mailto:${esc(mail)}?subject=${subj
   });
 }
 
+let ALL_JSON = null;
+const allJson = () => ALL_JSON || (ALL_JSON = JSON.stringify({ updated: TODAY, count: hymns.length, hymns: hymns.map(apiHymn) }) + '\n');
+
 function appPage() {
   return page({
     path: '/app/', title: 'Get the app',
     description: 'Put Hymns of Grace on your phone like an app: it opens full screen from your home screen and works without internet. Free, no app store needed.',
     body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'Get the app']])}<h1>Hymns on your phone</h1><p>Open Hymns of Grace from your home screen like any app. It works without internet once saved. Free, and no app store needed.</p>
-<div class="app-cta"><button type="button" class="btn btn-primary btn-lg" data-install-btn hidden>${ICON.phone} Install the app</button><p class="app-done" data-installed hidden>✓ The app is installed on this device.</p></div></div></section>
+<div class="app-cta"><button type="button" class="btn btn-primary btn-lg" data-install-btn hidden>${ICON.phone} Install the app</button><p class="app-help" data-install-help hidden role="status"></p><p class="app-done" data-installed hidden>✓ The app is installed on this device.</p></div></div></section>
 <div class="container prose app">
 <div class="app-grid">
-  <section class="app-card" data-os="android"><h2>Android</h2><ol><li>Open <b>hymns.gbmfamily.org</b> in <b>Chrome</b>.</li><li>Tap <b>Install the app</b> above, or the menu <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Tap <b>Install</b>. The Hymns icon appears with your apps.</li></ol></section>
+  <section class="app-card" data-os="android"><h2>Android</h2><ol><li>Open <b>hymns.gbmfamily.org</b> in <b>Chrome</b>.</li><li>Tap <b>Install the app</b> above, or the menu <b>⋮</b> → <b>Install and create shortcut</b> (older Chrome: <b>Install app</b> or <b>Add to Home screen</b>).</li><li>Tap <b>Install</b>. The Hymns icon appears with your apps.</li></ol></section>
   <section class="app-card" data-os="ios"><h2>iPhone and iPad</h2><ol><li>Open <b>hymns.gbmfamily.org</b> in <b>Safari</b>.</li><li>Tap the <b>Share</b> button <span class="ios-share" aria-hidden="true">⬆︎</span> at the bottom (or top on iPad).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></section>
   <section class="app-card" data-os="desktop"><h2>Computer</h2><ol><li>Open the site in <b>Chrome</b> or <b>Edge</b>.</li><li>Click the install icon at the right of the address bar, or <b>Install the app</b> above.</li></ol></section>
 </div>
 <section class="offline-box">
   <h2>${ICON.offline} Every hymn without internet</h2>
-  <p>Hymns you open are kept on this device by themselves. To keep <b>all ${hymns.length}</b> ready for a service with no network, save them once (about 3 MB).</p>
-  <button type="button" class="btn btn-primary" data-save-all>Save all hymns on this device</button>
+  <p>Hymns you open are kept on this device by themselves. To keep <b>all ${hymns.length}</b> ready for a service with no network, save them once (about 1.5 MB, one download). Keep this page open until it says done.</p>
+  <button type="button" class="btn btn-primary" data-save-all data-total="${hymns.length}" data-bytes="${Buffer.byteLength(allJson())}">Save all hymns on this device</button>
   <div class="progress" data-save-progress hidden><div class="progress-bar"><span data-save-bar></span></div><p data-save-text></p></div>
 </section>
 </div>`
@@ -655,6 +659,8 @@ async function main() {
   write('api/index.json', json(apiIndex()));
   write('api/sections.json', json(sections.map((s) => ({ yo: s.yo, en: s.en, first: s.first, last: s.last, count: s.count, slug: s.slug, url: BASE + '/sections/' + s.slug + '/' }))));
   hymns.forEach((h) => write(`api/hymns/${h.number}.json`, json(apiHymn(h))));
+  // Every hymn in one file, so "Save all" on a phone is one download instead of ~690 small ones.
+  write('api/all.json', allJson());
   write('api/hymn-of-the-day.json', json(loadSchedule()));
   write('api/search.json', JSON.stringify({ updated: TODAY, hymns: hymns.map((h) => [h.number, HOG.searchText(h)]) }) + '\n');
 
@@ -673,6 +679,8 @@ async function main() {
       { src: '/assets/img/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/assets/img/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
     ],
+    // Lets the page ask Chrome on Android whether this app is already installed on the phone.
+    related_applications: [{ platform: 'webapp', url: BASE + '/site.webmanifest' }],
     shortcuts: [
       { name: 'Search hymns', short_name: 'Search', url: '/search/', icons: [{ src: '/assets/img/icon-192.png', sizes: '192x192' }] },
       { name: 'All hymns', short_name: 'All', url: '/hymns/', icons: [{ src: '/assets/img/icon-192.png', sizes: '192x192' }] }
