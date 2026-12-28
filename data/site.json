@@ -25,6 +25,10 @@
     {
       "label": "Programmes",
       "url": "https://gbmfamily.org/programmes/"
+    },
+    {
+      "label": "Calendar",
+      "url": "https://gbmfamily.org/calendar/"
     }
   ],
   "visitUs": {
@@ -42,5 +46,6 @@
     "youtube": "https://youtube.com/@GBMMedia"
   },
   "copyright": "Hymns of Grace © Grace Bible Mission. All rights reserved.",
-  "copyrightEmail": "info@gbmfamily.org"
+  "copyrightEmail": "info@gbmfamily.org",
+  "dailyGraceUrl": "https://dailygrace.gbmfamily.org"
 }

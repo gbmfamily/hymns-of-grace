@@ -152,6 +152,7 @@ function header(active) {
       <ul class="nav-links">
         ${church}
         <li><a href="/" class="active" aria-current="page">Hymns</a></li>
+        <li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace</a></li>
         <li><a href="${esc(site.visitUs.url)}" class="btn-nav">${esc(site.visitUs.label)}</a></li>
       </ul>
     </nav>
@@ -159,7 +160,7 @@ function header(active) {
   </div>
   <div class="mobile-menu" id="mobile-menu" hidden>
     <p class="mobile-menu-label">Grace Bible Mission</p>
-    <ul>${church}<li><a href="${esc(site.visitUs.url)}">${esc(site.visitUs.label)}</a></li></ul>
+    <ul>${church}<li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace devotional</a></li><li><a href="${esc(site.visitUs.url)}">${esc(site.visitUs.label)}</a></li></ul>
     <p class="mobile-menu-label">Hymns of Grace</p>
     <ul>${sub.map(([k, u, l]) => `<li><a href="${u}">${l}</a></li>`).join('')}</ul>
   </div>
@@ -211,6 +212,7 @@ function footer() {
         <h4>Quick Links</h4>
         <ul>
           ${site.churchNav.slice(1).map((l) => `<li><a href="${esc(l.url)}">${esc(l.label === 'About' ? 'About GBM' : l.label === 'Assemblies' ? 'Our Assemblies' : l.label)}</a></li>`).join('')}
+          <li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace devotional</a></li>
         </ul>
       </div>
       <div class="footer-contact">
@@ -452,6 +454,7 @@ function hymnPage(h, i) {
   ${sc}${note}
   <div class="stanzas" data-stanzas>${HOG.stanzasHtml(h)}</div>
   ${h.author ? `<p class="author">Words: ${esc(h.author)}</p>` : ''}
+  <aside class="lessons" data-lessons="${esc(site.dailyGraceUrl)}/api/hymn-lessons.json" hidden></aside>
   <p class="hymn-foot"><a href="/api/hymns/${h.number}.json">JSON</a> · <a href="/developers/">Use this hymn on your site</a> · <a href="/copyright/">Copyright</a></p>
 </div>
 <nav class="hymn-nav" aria-label="Previous and next hymn">
@@ -596,7 +599,8 @@ function llmsTxt() {
     `- [JSON API](${BASE}/developers/): /api/index.json, /api/hymns/<n>.json, /api/sections.json, /api/hymn-of-the-day.json`,
     `- [Hymn of the day](${BASE}/today/): opens today's hymn (schedule set by the church)`,
     `- [Copyright](${BASE}/copyright/): takedown requests`,
-    `- [Grace Bible Mission](${site.churchUrl}/): the church`, '',
+    `- [Grace Bible Mission](${site.churchUrl}/): the church`,
+    `- [Daily Grace](${site.dailyGraceUrl}/): the church's daily devotional and Sunday School lessons, in English and Yorùbá`, '',
     '## Sections', '',
     ...sections.map((x) => `- [${x.name} (${x.nameYo})](${BASE}/sections/${x.slug}/): hymns ${x.first} to ${x.last}`), '',
     '## Hymns', '',

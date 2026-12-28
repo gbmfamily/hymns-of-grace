@@ -207,6 +207,19 @@
       else if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { shareBtn.textContent = '✓'; setTimeout(function () { shareBtn.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>'; }, 1500); });
     });
 
+    /* Sunday School lessons (Daily Grace) that call for this hymn: the next one first, else the latest. Stays hidden when there is none or offline. */
+    var les = $('[data-lessons]');
+    if (les) getJson(les.dataset.lessons).then(function (j) {
+      var now = HOG.hotdDate(), all = (j.hymns && j.hymns[hymn.number] || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      var next = all.filter(function (l) { return l.date >= now; }), show = next.length ? next.slice(0, 2) : all.slice(-1);
+      if (!show.length) return;
+      les.innerHTML = '<h2>In Sunday School</h2>' + show.map(function (l) {
+        var p = l.date.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+        return '<a href="' + esc(l.url) + '"><small>Daily Grace lesson, ' + d + '</small><span class="les-en">' + esc(l.en || l.yo) + '</span>' + (l.en && l.yo ? '<span class="les-yo" lang="yo">' + esc(l.yo) + '</span>' : '') + '</a>';
+      }).join('');
+      les.hidden = false;
+    }).catch(function () { /* offline: no link */ });
+
     document.addEventListener('keydown', function (e) {
       if (e.target.closest('input, textarea') || !sv.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
       var a = e.key === 'ArrowLeft' ? $('.hn-prev') : e.key === 'ArrowRight' ? $('.hn-next') : null;
