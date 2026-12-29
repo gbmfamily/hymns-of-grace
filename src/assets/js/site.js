@@ -8,13 +8,6 @@
     set: function (k, v) { try { localStorage.setItem('hog.' + k, v); } catch (e) { /* private mode */ } }
   };
 
-  /* ── Menu ─────────────────────────────────────────── */
-  var tgl = $('.nav-toggle'), menu = $('#mobile-menu');
-  if (tgl && menu) tgl.addEventListener('click', function () {
-    var open = tgl.getAttribute('aria-expanded') !== 'true';
-    tgl.setAttribute('aria-expanded', open); menu.hidden = !open;
-  });
-
   /* ── Go to number ─────────────────────────────────── */
   var MAX = 683;
   $$('[data-jump]').forEach(function (f) {
@@ -517,4 +510,50 @@
 
   /* ── Offline ──────────────────────────────────────── */
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function () {});
+})();
+
+/* ── Main menu (same code on the church, hymns and Daily Grace sites) ── */
+(function () {
+  'use strict';
+  function start() {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('.gm-btn'));
+    var toggle = document.querySelector('.gm-toggle'), sheet = document.querySelector('.gm-sheet');
+    function set(b, on) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    function isOpen(b) { return b.getAttribute('aria-expanded') === 'true'; }
+    function only(b) { btns.forEach(function (x) { set(x, x === b); }); }
+    function setSheet(on) { if (toggle && sheet) { set(toggle, on); sheet.hidden = !on; } }
+
+    btns.forEach(function (b) {
+      var group = b.parentNode, timer, byHover = false;
+      // A mouse opens a group by pointing at it; touch and keyboard use the button.
+      group.addEventListener('pointerenter', function (e) {
+        if (e.pointerType !== 'mouse') return;
+        clearTimeout(timer); if (!isOpen(b)) { byHover = true; only(b); }
+      });
+      group.addEventListener('pointerleave', function (e) {
+        if (e.pointerType === 'mouse') timer = setTimeout(function () { set(b, false); }, 180);
+      });
+      b.addEventListener('click', function () {
+        // The click that follows pointing must not close what pointing just opened.
+        if (byHover && isOpen(b)) { byHover = false; return; }
+        byHover = false; only(isOpen(b) ? null : b);
+      });
+      group.addEventListener('focusout', function (e) { if (e.relatedTarget && !group.contains(e.relatedTarget)) set(b, false); });
+    });
+
+    if (toggle && sheet) {
+      toggle.addEventListener('click', function () { setSheet(!isOpen(toggle)); });
+      sheet.addEventListener('click', function (e) { if (e.target.closest('a')) setSheet(false); });
+    }
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.gm-group')) only(null);
+      if (!e.target.closest('.gm-sheet, .gm-toggle')) setSheet(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      btns.forEach(function (b) { if (isOpen(b)) { set(b, false); if (b.parentNode.contains(document.activeElement)) b.focus(); } });
+      if (toggle && isOpen(toggle)) { setSheet(false); toggle.focus(); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

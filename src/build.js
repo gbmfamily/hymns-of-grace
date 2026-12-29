@@ -138,7 +138,11 @@ ${p.extraHead || ''}
 }
 
 function header(active) {
-  const church = site.churchNav.map((l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a></li>`).join('');
+  // The church menu (data/site.json → menu), the same on all three sites
+  const here = (l) => l.url === site.siteUrl + '/';
+  const links = (g) => `<ul${g.id ? ` class="gm-drop" id="${g.id}"` : ''}>${g.links.map((l) => `<li><a href="${here(l) ? '/' : esc(l.url)}"${here(l) ? ' aria-current="true"' : ''}>${esc(l.label)}</a></li>`).join('')}</ul>`;
+  const groups = site.menu.map((g, i) => `<li class="gm-group"><button type="button" class="gm-btn${g.links.some(here) ? ' is-on' : ''}" aria-expanded="false" aria-controls="gm-${i + 1}">${esc(g.label)}<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4"/></svg></button>${links({ ...g, id: `gm-${i + 1}` })}</li>`).join('');
+  const visit = `<a href="${esc(site.visitUs.url)}" class="gm-cta">${esc(site.visitUs.label)}</a>`;
   const sub = [
     ['home', '/', 'Hymns of Grace'],
     ['browse', '/hymns/', 'All hymns'],
@@ -152,21 +156,11 @@ function header(active) {
       <img src="/assets/img/logo-240.jpg" alt="" width="52" height="52">
       <span>Grace Bible Mission</span>
     </a>
-    <nav aria-label="Grace Bible Mission">
-      <ul class="nav-links">
-        ${church}
-        <li><a href="/" class="active" aria-current="page">Hymns</a></li>
-        <li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace</a></li>
-        <li><a href="${esc(site.visitUs.url)}" class="btn-nav">${esc(site.visitUs.label)}</a></li>
-      </ul>
-    </nav>
-    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu"><span></span><span></span><span></span></button>
+    <nav class="gm" aria-label="Grace Bible Mission"><ul class="gm-list">${groups}<li>${visit}</li></ul></nav>
+    <button type="button" class="gm-toggle" aria-label="Menu" aria-expanded="false" aria-controls="gm-sheet"><span></span><span></span><span></span></button>
   </div>
-  <div class="mobile-menu" id="mobile-menu" hidden>
-    <p class="mobile-menu-label">Grace Bible Mission</p>
-    <ul>${church}<li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace devotional</a></li><li><a href="${esc(site.visitUs.url)}">${esc(site.visitUs.label)}</a></li></ul>
-    <p class="mobile-menu-label">Hymns of Grace</p>
-    <ul>${sub.map(([k, u, l]) => `<li><a href="${u}">${l}</a></li>`).join('')}</ul>
+  <div class="gm-sheet" id="gm-sheet" hidden>
+    ${site.menu.map((g) => `<p>${esc(g.label)}</p>${links(g)}`).join('')}${visit}
   </div>
 </header>
 <nav class="subbar" aria-label="Hymns of Grace">

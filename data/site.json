@@ -5,6 +5,55 @@
   "siteUrl": "https://hymns.gbmfamily.org",
   "churchUrl": "https://gbmfamily.org",
   "description": "The Grace Bible Mission hymn book, Hymns of Grace: 683 hymns in Yorùbá and English, side by side. Search by number, title or words, and sing along in service.",
+  "menu": [
+    {
+      "label": "Our Church",
+      "links": [
+        {
+          "label": "About GBM",
+          "url": "https://gbmfamily.org/about/"
+        },
+        {
+          "label": "Pastors & Leaders",
+          "url": "https://gbmfamily.org/people/"
+        },
+        {
+          "label": "Assemblies",
+          "url": "https://gbmfamily.org/assemblies/"
+        },
+        {
+          "label": "Fellowships",
+          "url": "https://gbmfamily.org/fellowships/"
+        }
+      ]
+    },
+    {
+      "label": "Programmes",
+      "links": [
+        {
+          "label": "All programmes",
+          "url": "https://gbmfamily.org/programmes/"
+        },
+        {
+          "label": "Church calendar",
+          "url": "https://gbmfamily.org/calendar/"
+        }
+      ]
+    },
+    {
+      "label": "Resources",
+      "links": [
+        {
+          "label": "Hymns",
+          "url": "https://hymns.gbmfamily.org/"
+        },
+        {
+          "label": "Daily Grace",
+          "url": "https://dailygrace.gbmfamily.org/"
+        }
+      ]
+    }
+  ],
   "churchNav": [
     {
       "label": "Home",
