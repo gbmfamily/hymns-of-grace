@@ -1,10 +1,11 @@
-# Looks at gbmfamily.org twice an hour. When the church's menu, contact details or social links
+# Looks at gbmfamily.org every hour (GitHub may run it late or skip it). When the church's menu, contact details or social links
 # have changed there, it starts "Build and deploy", which brings them here (src/church.js).
+# The menu does not wait for this: pages look for a newer one themselves (end of src/assets/js/site.js).
 name: Follow the church site
 
 on:
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,11 +31,3 @@ jobs:
         run: |
           result=$(node src/church.js --check); echo "Church details and menu: $result"
           if [ "$result" = changed ]; then gh workflow run deploy.yml --ref main; fi
-      # GitHub pauses timed runs after 60 days without a commit; asking for them again
-      # starts the count afresh. One switched off by hand stays off.
-      - name: Keep the timed runs going
-        run: |
-          for f in church-watch.yml deploy.yml; do
-            state=$(gh api "repos/$GH_REPO/actions/workflows/$f" -q .state) || continue
-            if [ "$state" != disabled_manually ]; then gh api -X PUT "repos/$GH_REPO/actions/workflows/$f/enable" || true; fi
-          done

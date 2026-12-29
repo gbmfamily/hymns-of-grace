@@ -207,9 +207,9 @@ function footer() {
       </div>
       <div class="footer-links">
         <h4>Quick Links</h4>
-        <ul>
+        <ul data-church-links>
           ${site.churchLinks.map((l) => `<li><a href="${esc(l.url)}">${esc(l.footer)}</a></li>`).join('')}
-          <li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace devotional</a></li>
+          <li data-own><a href="${esc(site.dailyGraceUrl)}/">Daily Grace devotional</a></li>
         </ul>
       </div>
       <div class="footer-contact">

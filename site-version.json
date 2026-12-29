@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "installed": [
     {
       "version": "1.0.0",
@@ -60,6 +60,12 @@
       "title": "The main menu comes from the church site, with the Blog in it",
       "installedAt": "2026-12-29T10:30:00Z",
       "files": 7
+    },
+    {
+      "version": "1.8.0",
+      "title": "Menu changes on the church site show at once",
+      "installedAt": "2026-12-29T14:40:00Z",
+      "files": 6
     }
   ]
 }

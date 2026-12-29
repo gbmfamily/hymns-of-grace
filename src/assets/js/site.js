@@ -555,5 +555,62 @@
       if (toggle && isOpen(toggle)) { setSheet(false); toggle.focus(); }
     });
   }
+  window.gmStart = start; // used below when the menu is redrawn
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* ── The main menu follows the church site (same code on the hymns and Daily Grace sites) ──
+   Pages are built with the menu; this looks at gbmfamily.org/api/site.json and redraws it when the
+   church has changed it since. If that cannot be read, the built menu simply stays. */
+(function () {
+  'use strict';
+  function clean(l) { return { label: String(l.label).trim(), footer: String(l.footer || l.label).trim(), url: l.url.replace(/^(https:\/\/[^/?#]+)$/, '$1/') }; }
+  function ok(l) { return !!l && typeof l.label === 'string' && !!l.label.trim() && /^https:\/\/[^\s"<>]+$/.test(l.url); }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) { if (k === 'text') n.textContent = props[k]; else n.setAttribute(k, props[k]); });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+  function follow(o) {
+    if (!o || !Array.isArray(o.menu) || !o.menu.length || !ok(o.visit) || !o.menu.every(function (g) { return g && typeof g.label === 'string' && g.label.trim() && Array.isArray(g.links) && g.links.length && g.links.every(ok); })) return;
+    var list = document.querySelector('.gm-list'), sheet = document.querySelector('.gm-sheet'), toggle = document.querySelector('.gm-toggle');
+    if (!list || !sheet || !toggle) return;
+    var mine = list.querySelector('[aria-current]'), home = mine ? mine.getAttribute('href') : '/', ours = location.origin + '/';
+    var menu = o.menu.map(function (g) { return { label: g.label.trim(), links: g.links.map(clean) }; }), visit = clean(o.visit);
+    var church = [].concat.apply([], menu.map(function (g) { return g.links; })).filter(function (l) { return l.url.indexOf('https://gbmfamily.org/') === 0; });
+
+    var foot = document.querySelector('[data-church-links]');
+    if (foot) {
+      var old = Array.prototype.slice.call(foot.querySelectorAll('li:not([data-own])')), said = old.map(function (li) { return li.textContent.trim() + ' ' + li.firstChild.href; }).join('|');
+      if (said !== church.map(function (l) { return l.footer + ' ' + l.url; }).join('|')) {
+        church.forEach(function (l) { foot.insertBefore(el('li', {}, [el('a', { href: l.url, text: l.footer })]), old[0] || foot.firstChild); });
+        old.forEach(function (li) { foot.removeChild(li); });
+      }
+    }
+
+    var cta = list.querySelector('.gm-cta');
+    var built = Array.prototype.map.call(list.querySelectorAll('.gm-group'), function (g) {
+      return g.querySelector('.gm-btn').textContent.trim() + ':' + Array.prototype.map.call(g.querySelectorAll('a'), function (a) { return a.textContent.trim() + ' ' + (a.hasAttribute('aria-current') ? ours : a.href); }).join(',');
+    }).join('|') + '|' + (cta ? cta.textContent.trim() + ' ' + cta.href : '');
+    var now = menu.map(function (g) { return g.label + ':' + g.links.map(function (l) { return l.label + ' ' + l.url; }).join(','); }).join('|') + '|' + visit.label + ' ' + visit.url;
+    // Never change a menu under someone's finger: the next page will have it
+    if (built === now || document.querySelector('.gm [aria-expanded="true"], .gm-toggle[aria-expanded="true"]') || list.contains(document.activeElement)) return;
+
+    var arrow = list.querySelector('.gm-btn svg');
+    function links(g) { return g.links.map(function (l) { var a = l.url === ours ? { href: home, 'aria-current': 'true' } : { href: l.url }; a.text = l.label; return el('li', {}, [el('a', a)]); }); }
+    function visitUs() { return el('a', { href: visit.url, 'class': 'gm-cta', text: visit.label }); }
+    list.textContent = ''; sheet.textContent = '';
+    menu.forEach(function (g, i) {
+      var on = g.links.some(function (l) { return l.url === ours; }), b = el('button', { type: 'button', 'class': 'gm-btn' + (on ? ' is-on' : ''), 'aria-expanded': 'false', 'aria-controls': 'gm-' + (i + 1), text: g.label });
+      if (arrow) b.appendChild(arrow.cloneNode(true));
+      list.appendChild(el('li', { 'class': 'gm-group' }, [b, el('ul', { 'class': 'gm-drop', id: 'gm-' + (i + 1) }, links(g))]));
+      sheet.appendChild(el('p', { text: g.label })); sheet.appendChild(el('ul', {}, links(g)));
+    });
+    list.appendChild(el('li', {}, [visitUs()])); sheet.appendChild(visitUs());
+    toggle.parentNode.replaceChild(toggle.cloneNode(true), toggle); // a fresh button, so it is wired once
+    window.gmStart();
+  }
+  function look() { if (window.fetch) fetch('https://gbmfamily.org/api/site.json').then(function (r) { return r.ok ? r.json() : null; }).then(follow).catch(function () {}); }
+  if (document.readyState === 'complete') look(); else window.addEventListener('load', look);
 })();
