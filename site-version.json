@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "installed": [
     {
       "version": "1.0.0",
@@ -36,6 +36,12 @@
       "title": "Links to Daily Grace and its Sunday School lessons",
       "installedAt": "2026-12-28T20:16:46Z",
       "files": 5
+    },
+    {
+      "version": "1.4.0",
+      "title": "Easier to find on Google",
+      "installedAt": "2026-12-29T09:40:00Z",
+      "files": 4
     }
   ]
 }

@@ -11,6 +11,7 @@ const ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(ROOT, process.argv[2] || '_site');
 const HOG = require('./core/render.js');
 const { esc, fold } = HOG;
+const { changed, newest } = require('./lastmod.js');
 
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const site = readJson('data/site.json');
@@ -64,6 +65,9 @@ const ASSET_FILES = ['src/assets/css/site.css', 'src/assets/js/site.js', 'src/co
 const V = crypto.createHash('md5').update(ASSET_FILES.map((f) => fs.readFileSync(path.join(ROOT, f))).join('')).digest('hex').slice(0, 8);
 
 /* ---------- layout ---------- */
+/* The church as search engines know it: the same @id as on gbmfamily.org, so the three sites read as one family. */
+const CHURCH = { '@type': 'Organization', '@id': site.churchUrl + '/#organization', name: site.church, url: site.churchUrl + '/', logo: BASE + '/assets/img/logo-240.jpg' };
+
 const ICON = {
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
@@ -281,7 +285,7 @@ function homePage() {
     path: '/', active: 'home', bodyClass: 'home',
     jsonld: [{
       '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: BASE + '/',
-      inLanguage: ['yo', 'en'], publisher: { '@type': 'Organization', name: site.church, url: site.churchUrl },
+      alternateName: ['GBM Hymns', 'Grace Bible Mission hymn book'], inLanguage: ['yo', 'en'], publisher: CHURCH,
       potentialAction: { '@type': 'SearchAction', target: BASE + '/search/?q={q}', 'query-input': 'required name=q' }
     }],
     body: `<section class="hero">
@@ -344,7 +348,7 @@ function allHymnsPage() {
     <div class="sec-block-head"><h2><a href="/sections/${s.slug}/">${esc(s.name)}</a></h2><span lang="yo">${esc(s.nameYo)}</span><span class="sec-range">${s.first}–${s.last}</span></div>
     <ul class="hlist">${hymns.filter((h) => h.number >= s.first && h.number <= s.last).map(hymnRow).join('')}</ul></section>`).join('');
   return page({
-    path: '/hymns/', active: 'browse', title: 'All hymns',
+    path: '/hymns/', active: 'browse', title: `All ${hymns.length} hymns, Yorùbá and English`,
     description: `All ${hymns.length} hymns of Hymns of Grace, in Yorùbá and English, by number and section.`,
     jsonld: breadcrumbLd([['/', site.name], ['/hymns/', 'All hymns']]),
     body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'All hymns']])}<h1>All hymns</h1><p>${hymns.length} hymns in ${sections.length} sections. Type to filter.</p>
@@ -356,8 +360,8 @@ function allHymnsPage() {
 
 function sectionsIndexPage() {
   return page({
-    path: '/sections/', active: 'sections', title: 'Sections',
-    description: `The ${sections.length} sections of Hymns of Grace, from Worship and Praise to General.`,
+    path: '/sections/', active: 'sections', title: 'Hymns by section',
+    description: `The ${sections.length} sections of Hymns of Grace, from ${sections[0].name} to ${sections[sections.length - 1].name}: pick one to see its hymns in Yorùbá and English.`,
     jsonld: breadcrumbLd([['/', site.name], ['/sections/', 'Sections']]),
     body: `<section class="page-hero">${WAVES}<div class="container">${crumbs([['/', 'Hymns'], [null, 'Sections']])}<h1>Sections</h1><p>The book in ${sections.length} parts.</p></div></section>
 <div class="container listwrap"><ul class="sec-grid">${sections.map((s, i) => `<li><a class="sec-card" href="/sections/${s.slug}/" style="--i:${i}"><span class="sec-range">${s.first}–${s.last}</span><span class="sec-name">${esc(s.name)}</span><span class="sec-yo" lang="yo">${esc(s.nameYo)}</span><span class="sec-count">${s.count} hymns</span></a></li>`).join('')}</ul></div>`
@@ -368,7 +372,7 @@ function sectionPage(s, i) {
   const list = hymns.filter((h) => h.number >= s.first && h.number <= s.last);
   const prev = sections[i - 1], next = sections[i + 1];
   return page({
-    path: `/sections/${s.slug}/`, active: 'sections', title: s.name,
+    path: `/sections/${s.slug}/`, active: 'sections', title: `${s.name}: hymns ${s.first} to ${s.last}`,
     description: `${s.name} (${s.nameYo}): hymns ${s.first} to ${s.last} of Hymns of Grace, in Yorùbá and English.`,
     jsonld: [breadcrumbLd([['/', site.name], ['/sections/', 'Sections'], [`/sections/${s.slug}/`, s.name]]), {
       '@context': 'https://schema.org', '@type': 'ItemList', name: s.name + ' · ' + site.name, numberOfItems: list.length,
@@ -417,7 +421,7 @@ function hymnPage(h, i) {
       '@context': 'https://schema.org', '@type': 'MusicComposition', name: main, alternateName: sub || undefined,
       url: BASE + HOG.hymnUrl(h.number), position: h.number, inLanguage: ['yo', 'en'],
       lyricist: h.author ? { '@type': 'Person', name: h.author } : undefined,
-      isPartOf: { '@type': 'Book', name: site.name, url: BASE + '/', publisher: { '@type': 'Organization', name: site.church, url: site.churchUrl } },
+      isPartOf: { '@type': 'Book', name: site.name, url: BASE + '/', publisher: CHURCH },
       lyrics: { '@type': 'CreativeWork', text: lyrics }
     }],
     extraHead: `<link rel="alternate" type="application/json" href="/api/hymns/${h.number}.json">${prev ? `<link rel="prev" href="${HOG.hymnUrl(prev.number)}">` : ''}${next ? `<link rel="next" href="${HOG.hymnUrl(next.number)}">` : ''}`,
@@ -696,7 +700,12 @@ async function main() {
   const urls = ['/', '/hymns/', '/sections/', '/app/', '/developers/', '/copyright/']
     .concat(sections.map((s) => `/sections/${s.slug}/`))
     .concat(hymns.map((h) => HOG.hymnUrl(h.number)));
-  write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${BASE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+  // Each page with the day its words last changed (src/lastmod.js). Pages of fixed text carry no date.
+  const byN = changed('data/hymns.json', (j) => Object.fromEntries(j.hymns.map((h) => [h.number, h])));
+  const all = newest(Object.values(byN)), mod = { '/hymns/': all, '/sections/': all, '/': all };
+  hymns.forEach((h) => { mod[HOG.hymnUrl(h.number)] = byN[h.number]; });
+  sections.forEach((s) => { mod[`/sections/${s.slug}/`] = newest(hymns.filter((h) => h.number >= s.first && h.number <= s.last).map((h) => byN[h.number])); });
+  write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${BASE}${u}</loc>${mod[u] ? `<lastmod>${mod[u]}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
   write('CNAME', BASE.replace(/^https?:\/\//, '') + '\n');
   write('.nojekyll', '');
 

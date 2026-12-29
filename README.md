@@ -76,3 +76,7 @@ The console loads `data/hymns.json` and `data/review.json` from GitHub, keeps yo
 ## Brand
 
 Grace Bible Mission church brand, as on gbmfamily.org: navy `#0d1b2a`, royal blue `#003580`, red `#e84118`, green `#7ab317`; Barlow Condensed for headings, Inter for text, Caveat for accents. Hymn words are set in Literata, a reading typeface that handles Yorùbá letters and tone marks well.
+
+## Search engines
+
+Dates in `sitemap.xml` come from the git history (`src/lastmod.js`), so they move only when a hymn's words change. The workflow needs `fetch-depth: 0` for that.
