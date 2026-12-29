@@ -56,7 +56,8 @@ Until the custom domain is set, the `gbmfamily.github.io/hymns-of-grace/` addres
 - The **Proofread** list holds the 19 hymns the extraction flagged (missing English for 654 to 663, missing Yorùbá for 682, verse numbering in 24 and 100, line splits in 20, 266, 442, 523 and 667, and a few letters). Open one, compare it with the printed book, fix it, tick **Checked**, then **Publish**. The site updates about 2 minutes later.
 - Edits are kept in that browser until you publish, so you can stop and come back.
 - **Disconnect** (menu ⋯) removes the key from that browser.
-- Site settings (church links, address, social links, copyright line) are in `data/site.json`. Edit it on github.com (pencil icon); the site rebuilds by itself.
+- The address, email, phone and social links come from the church site: change them in **gbmfamily.org/admin/ → Site settings**, and they arrive here overnight.
+- The menu, church links and copyright line are in `data/site.json`. Edit it on github.com (pencil icon); the site rebuilds by itself.
 - Code changes come as small update files (`.gbmh`). Install them from menu ⋯ → **Updates**: see `docs/UPDATES.md`. Updates never touch the hymns unless they say so and you tick them.
 
 ## 7. Search engines
@@ -73,7 +74,7 @@ Add `https://hymns.gbmfamily.org` to Google Search Console and Bing Webmaster To
 
 ## 9. Copyright
 
-The site publishes the full words of every hymn. Many are old and public domain, but some texts and translations in Hymns of Grace may still be under copyright. Whether and how to publish them is your decision. The site carries a takedown notice: every page's footer and the **/copyright/** page invite copyright holders to ask for a hymn or translation to be removed, by email to the address in `copyrightEmail` in `data/site.json` (set to info@gbmfamily.org). To remove a hymn after a request, open it in the console, clear its words, put a short note such as "Removed at the request of the copyright holder" in the Note field, and publish.
+The site publishes the full words of every hymn. Many are old and public domain, but some texts and translations in Hymns of Grace may still be under copyright. Whether and how to publish them is your decision. The site carries a takedown notice: every page's footer and the **/copyright/** page invite copyright holders to ask for a hymn or translation to be removed, by email to the church's address (from the gbmfamily.org settings; add `copyrightEmail` to `data/site.json` to use a different one). To remove a hymn after a request, open it in the console, clear its words, put a short note such as "Removed at the request of the copyright holder" in the Note field, and publish.
 
 ## Security notes
 

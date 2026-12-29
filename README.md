@@ -30,7 +30,8 @@ hymns-of-grace/
 │  ├─ review.json                 Hymns flagged for proofreading
 │  ├─ sections.json               The 24 sections
 │  ├─ hymn-of-the-day.json        Hymn of the day schedule (written by the console; may be missing)
-│  └─ site.json                   Site name, address, church links, socials, copyright line
+│  ├─ church.json                 Reserve copy of the church's contact details and social links (see below)
+│  └─ site.json                   Site name, church menu and links, copyright line
 ├─ src/
 │  ├─ build.js                    node src/build.js → _site/ (pages, API, sitemap, robots, CNAME)
 │  ├─ core/render.js              Shared code: runs in the build, the site and the console preview
@@ -80,3 +81,7 @@ Grace Bible Mission church brand, as on gbmfamily.org: navy `#0d1b2a`, royal blu
 ## Search engines
 
 Dates in `sitemap.xml` come from the git history (`src/lastmod.js`), so they move only when a hymn's words change. The workflow needs `fetch-depth: 0` for that.
+
+## Church details come from gbmfamily.org
+
+The church's address, email, phone, year founded and social media links are **not** kept here. They are edited once, in the church console (gbmfamily.org/admin/ → Site settings), and `src/church.js` reads them from `https://gbmfamily.org/api/site.json` at every build. A build runs every night at 00:17 Nigeria time (`schedule` in `.github/workflows/deploy.yml`), so a change arrives by the next morning; **Actions → Build and deploy → Run workflow** brings it at once. GitHub pauses scheduled builds after 60 days without a commit; the Actions tab turns them on again. `data/church.json` is the reserve copy, used only when that site cannot be reached; refresh it when the details change for good. `src/church.js` is the same file in the Daily Grace repository: change both.

@@ -3,6 +3,9 @@ name: Build and deploy
 on:
   push:
     branches: [main]
+  # Every night, so a change to the church's contact details or social links on gbmfamily.org arrives here (src/church.js)
+  schedule:
+    - cron: '17 23 * * *'
   workflow_dispatch:
 
 permissions:

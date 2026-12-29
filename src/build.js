@@ -66,7 +66,7 @@ const V = crypto.createHash('md5').update(ASSET_FILES.map((f) => fs.readFileSync
 
 /* ---------- layout ---------- */
 /* The church as search engines know it: the same @id as on gbmfamily.org, so the three sites read as one family. */
-const CHURCH = { '@type': 'Organization', '@id': site.churchUrl + '/#organization', name: site.church, url: site.churchUrl + '/', logo: BASE + '/assets/img/logo-240.jpg' };
+const CHURCH = require('./church.js')(site, readJson('data/church.json'), BASE + '/assets/img/logo-240.jpg'); // also fills in the address, email, phone and social links
 
 const ICON = {
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -181,8 +181,7 @@ function header(active) {
 }
 
 function footer() {
-  const s = site.social || {};
-  const soc = Object.keys(s).filter((k) => s[k]).map((k) => `<a href="${esc(s[k])}" class="social-pill" target="_blank" rel="noopener">${k.charAt(0).toUpperCase() + k.slice(1).replace('youtube', 'ouTube').replace(/^Y?ouTube$/, 'YouTube')}</a>`).join('');
+  const soc = site.social.map((s) => `<a href="${esc(s.url)}" class="social-pill" target="_blank" rel="noopener">${esc(s.name)}</a>`).join('');
   return `<footer class="site-footer">
   <div class="container">
     <div class="footer-church">
@@ -216,7 +215,8 @@ function footer() {
       <div class="footer-contact">
         <h4>Connect</h4>
         <p>${esc(site.address)}</p>
-        ${site.email ? `<p><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></p>` : ''}
+        ${site.email ? `<p><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></p>` : ''}${site.phone ? `
+        <p><a href="tel:${esc(site.phone)}">${esc(site.phone)}</a></p>` : ''}
         <div class="social-links-row">${soc}</div>
       </div>
     </div>
