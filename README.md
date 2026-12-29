@@ -30,8 +30,8 @@ hymns-of-grace/
 │  ├─ review.json                 Hymns flagged for proofreading
 │  ├─ sections.json               The 24 sections
 │  ├─ hymn-of-the-day.json        Hymn of the day schedule (written by the console; may be missing)
-│  ├─ church.json                 Reserve copy of the church's contact details and social links (see below)
-│  └─ site.json                   Site name, church menu and links, copyright line
+│  ├─ church.json                 Reserve copy of the church's details and menu (see below)
+│  └─ site.json                   Site name, motto, copyright line
 ├─ src/
 │  ├─ build.js                    node src/build.js → _site/ (pages, API, sitemap, robots, CNAME)
 │  ├─ core/render.js              Shared code: runs in the build, the site and the console preview
@@ -84,4 +84,4 @@ Dates in `sitemap.xml` come from the git history (`src/lastmod.js`), so they mov
 
 ## Church details come from gbmfamily.org
 
-The church's address, email, phone, year founded and social media links are **not** kept here. They are edited once, in the church console (gbmfamily.org/admin/ → Site settings), and `src/church.js` reads them from `https://gbmfamily.org/api/site.json` at every build. A build runs every night at 00:17 Nigeria time (`schedule` in `.github/workflows/deploy.yml`), so a change arrives by the next morning; **Actions → Build and deploy → Run workflow** brings it at once. GitHub pauses scheduled builds after 60 days without a commit; the Actions tab turns them on again. `data/church.json` is the reserve copy, used only when that site cannot be reached; refresh it when the details change for good. `src/church.js` is the same file in the Daily Grace repository: change both.
+The church's address, email, phone, year founded, social media links and the main menu are **not** kept here. They are changed once, on the church site: contact and social in its console (gbmfamily.org/admin/ → Site settings), the menu in `_data/menu.json` of gbmfamily/gbm-website. `src/church.js` reads them from `https://gbmfamily.org/api/site.json` at every build. `.github/workflows/church-watch.yml` compares gbmfamily.org with what this site last published (`/api/church.json`) twice an hour and starts a build when they differ, so a change usually arrives within the hour (GitHub sometimes runs timed jobs late); **Actions → Build and deploy → Run workflow** brings it at once. If gbmfamily.org cannot be reached, a build uses what this site last published, then the reserve copy `data/church.json`; refresh that one when things change for good. The watcher also asks GitHub to keep the timed runs going, since GitHub pauses them after 60 days without a commit; if they do stop, the Actions tab turns them on again. `src/church.js` is the same file in the Daily Grace repository: change both.

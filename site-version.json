@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "installed": [
     {
       "version": "1.0.0",
@@ -53,6 +53,12 @@
       "version": "1.6.0",
       "title": "Contact details and social links come from the church site",
       "installedAt": "2026-12-29T10:00:00Z",
+      "files": 7
+    },
+    {
+      "version": "1.7.0",
+      "title": "The main menu comes from the church site, with the Blog in it",
+      "installedAt": "2026-12-29T10:30:00Z",
       "files": 7
     }
   ]

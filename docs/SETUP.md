@@ -57,7 +57,7 @@ Until the custom domain is set, the `gbmfamily.github.io/hymns-of-grace/` addres
 - Edits are kept in that browser until you publish, so you can stop and come back.
 - **Disconnect** (menu ⋯) removes the key from that browser.
 - The address, email, phone and social links come from the church site: change them in **gbmfamily.org/admin/ → Site settings**, and they arrive here overnight.
-- The menu, church links and copyright line are in `data/site.json`. Edit it on github.com (pencil icon); the site rebuilds by itself.
+- The main menu, contact details and social links come from the church site by themselves (see the README). The motto and copyright line are in `data/site.json`: edit it on github.com (pencil icon); the site rebuilds by itself.
 - Code changes come as small update files (`.gbmh`). Install them from menu ⋯ → **Updates**: see `docs/UPDATES.md`. Updates never touch the hymns unless they say so and you tick them.
 
 ## 7. Search engines

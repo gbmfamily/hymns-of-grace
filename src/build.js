@@ -66,7 +66,7 @@ const V = crypto.createHash('md5').update(ASSET_FILES.map((f) => fs.readFileSync
 
 /* ---------- layout ---------- */
 /* The church as search engines know it: the same @id as on gbmfamily.org, so the three sites read as one family. */
-const CHURCH = require('./church.js')(site, readJson('data/church.json'), BASE + '/assets/img/logo-240.jpg'); // also fills in the address, email, phone and social links
+const { ld: CHURCH, record: CHURCH_RECORD } = require('./church.js')(site, readJson('data/church.json'), BASE + '/assets/img/logo-240.jpg'); // also fills in the address, email, phone, social links and main menu
 
 const ICON = {
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -138,7 +138,7 @@ ${p.extraHead || ''}
 }
 
 function header(active) {
-  // The church menu (data/site.json → menu), the same on all three sites
+  // The church menu, the same on all three sites. It comes from the church site (src/church.js)
   const here = (l) => l.url === site.siteUrl + '/';
   const links = (g) => `<ul${g.id ? ` class="gm-drop" id="${g.id}"` : ''}>${g.links.map((l) => `<li><a href="${here(l) ? '/' : esc(l.url)}"${here(l) ? ' aria-current="true"' : ''}>${esc(l.label)}</a></li>`).join('')}</ul>`;
   const groups = site.menu.map((g, i) => `<li class="gm-group"><button type="button" class="gm-btn${g.links.some(here) ? ' is-on' : ''}" aria-expanded="false" aria-controls="gm-${i + 1}">${esc(g.label)}<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4"/></svg></button>${links({ ...g, id: `gm-${i + 1}` })}</li>`).join('');
@@ -208,7 +208,7 @@ function footer() {
       <div class="footer-links">
         <h4>Quick Links</h4>
         <ul>
-          ${site.churchNav.slice(1).map((l) => `<li><a href="${esc(l.url)}">${esc(l.label === 'About' ? 'About GBM' : l.label === 'Assemblies' ? 'Our Assemblies' : l.label)}</a></li>`).join('')}
+          ${site.churchLinks.map((l) => `<li><a href="${esc(l.url)}">${esc(l.footer)}</a></li>`).join('')}
           <li><a href="${esc(site.dailyGraceUrl)}/">Daily Grace devotional</a></li>
         </ul>
       </div>
@@ -658,6 +658,7 @@ async function main() {
   write('404.html', notFoundPage());
 
   // API
+  write('api/church.json', CHURCH_RECORD); // what this build took from the church site: .github/workflows/church-watch.yml compares it
   write('api/index.json', json(apiIndex()));
   write('api/sections.json', json(sections.map((s) => ({ yo: s.yo, en: s.en, first: s.first, last: s.last, count: s.count, slug: s.slug, url: BASE + '/sections/' + s.slug + '/' }))));
   hymns.forEach((h) => write(`api/hymns/${h.number}.json`, json(apiHymn(h))));

@@ -13,5 +13,71 @@
     "twitter": "",
     "tiktok": "",
     "whatsapp": ""
+  },
+  "menu": [
+    {
+      "label": "Our Church",
+      "links": [
+        {
+          "label": "About GBM",
+          "url": "https://gbmfamily.org/about/",
+          "footer": "About GBM"
+        },
+        {
+          "label": "Pastors & Leaders",
+          "url": "https://gbmfamily.org/people/",
+          "footer": "Pastors & Leaders"
+        },
+        {
+          "label": "Assemblies",
+          "url": "https://gbmfamily.org/assemblies/",
+          "footer": "Our Assemblies"
+        },
+        {
+          "label": "Fellowships",
+          "url": "https://gbmfamily.org/fellowships/",
+          "footer": "Fellowships"
+        }
+      ]
+    },
+    {
+      "label": "Programmes",
+      "links": [
+        {
+          "label": "All programmes",
+          "url": "https://gbmfamily.org/programmes/",
+          "footer": "Programmes"
+        },
+        {
+          "label": "Church calendar",
+          "url": "https://gbmfamily.org/calendar/",
+          "footer": "Church Calendar"
+        }
+      ]
+    },
+    {
+      "label": "Resources",
+      "links": [
+        {
+          "label": "Hymns",
+          "url": "https://hymns.gbmfamily.org",
+          "footer": "Hymns of Grace"
+        },
+        {
+          "label": "Daily Grace",
+          "url": "https://dailygrace.gbmfamily.org",
+          "footer": "Daily Grace"
+        },
+        {
+          "label": "Blog",
+          "url": "https://gbmfamily.org/blog/",
+          "footer": "Blog"
+        }
+      ]
+    }
+  ],
+  "visit": {
+    "label": "Visit Us",
+    "url": "https://gbmfamily.org/about/#contact"
   }
 }
