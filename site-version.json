@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "installed": [
     {
       "version": "1.0.0",
@@ -42,6 +42,12 @@
       "title": "Easier to find on Google",
       "installedAt": "2026-12-29T09:40:00Z",
       "files": 4
+    },
+    {
+      "version": "1.5.0",
+      "title": "A shorter menu, the same on all three sites",
+      "installedAt": "2026-12-29T09:35:00Z",
+      "files": 5
     }
   ]
 }
