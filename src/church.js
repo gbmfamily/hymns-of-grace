@@ -48,8 +48,8 @@ module.exports = function church(site, reserve, logo) {
   return { ld, record: JSON.stringify({ live: isLive, church: o }) + '\n' };
 };
 
-/* node src/church.js --check → "changed" when gbmfamily.org says something this site has not published yet, else "same". */
+/* node src/church.js --check → "changed" when gbmfamily.org says something this site has not published yet (or it last used the reserve copy), else "same". */
 if (require.main === module && process.argv.includes('--check')) {
   const site = require('../data/site.json'), now = live(site), was = published(site);
-  console.log(now && (!was || JSON.stringify(now) !== JSON.stringify(was.church)) ? 'changed' : 'same');
+  console.log(now && (!was || !was.live || JSON.stringify(now) !== JSON.stringify(was.church)) ? 'changed' : 'same');
 }
